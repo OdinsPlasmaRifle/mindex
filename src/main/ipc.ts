@@ -3,6 +3,7 @@ import { existsSync } from 'fs'
 import { basename } from 'path'
 import { pathToFileURL } from 'url'
 import { exportBackup, importBackup } from './backup'
+import { removePageBookmark, toggleChapterBookmark } from './bookmarks'
 import {
   deleteComic,
   getComic,
@@ -41,6 +42,15 @@ import {
   updateLibrary,
   updateSourcePath
 } from './library'
+import {
+  detectMinlay,
+  getReader,
+  pickReaderExecutable,
+  readChapter,
+  readVolume,
+  setReader,
+  type ReaderConfig
+} from './reader'
 import { refreshComic } from './scan'
 import { registerTagHandlers } from './tags'
 
@@ -105,8 +115,14 @@ function registerComicHandlers(): void {
 
   ipcMain.handle('toggle-bookmark', (_event, id: number) => toggleFlag('comic', 'bookmark', id))
   ipcMain.handle('toggle-volume-bookmark', (_event, id: number) => toggleFlag('volume', 'bookmark', id))
-  ipcMain.handle('toggle-chapter-bookmark', (_event, id: number) => toggleFlag('chapter', 'bookmark', id))
+  // Chapter bookmarks are visible to the reader, so they go through the module that announces changes.
+  ipcMain.handle('toggle-chapter-bookmark', (_event, id: number) => toggleChapterBookmark(id))
+  ipcMain.handle('remove-page-bookmark', (_event, file: string, page: number) =>
+    removePageBookmark(file, page)
+  )
 
+  // Opens a folder (or any path) with the OS handler. Reading a comic goes
+  // through the reader module instead.
   ipcMain.handle('open-file', async (_event, filePath: string) => {
     if (!filePath) return { error: 'No file path recorded — try refreshing the comic.' }
 
@@ -134,6 +150,18 @@ function registerComicHandlers(): void {
       console.error('open-file failed for', filePath, err)
       return { error: String(err) }
     }
+  })
+}
+
+function registerReaderHandlers(): void {
+  ipcMain.handle('read-chapter', (_event, id: number, page?: number) => readChapter(id, page))
+  ipcMain.handle('read-volume', (_event, id: number) => readVolume(id))
+  ipcMain.handle('get-reader', () => getReader())
+  ipcMain.handle('set-reader', (_event, config: ReaderConfig) => setReader(config))
+  ipcMain.handle('detect-minlay', () => detectMinlay())
+  ipcMain.handle('pick-reader-executable', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return win ? pickReaderExecutable(win) : null
   })
 }
 
@@ -302,6 +330,7 @@ function registerDataHandlers(): void {
 
 export function registerIpcHandlers(): void {
   registerComicHandlers()
+  registerReaderHandlers()
   registerHiddenContentHandlers()
   registerSourceHandlers()
   registerLibraryHandlers()

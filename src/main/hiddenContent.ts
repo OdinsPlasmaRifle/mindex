@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { getDb } from './db'
+import { notifyClients } from './server'
 
 // Rebuilding the application menu is owned by the main entry point; this module
 // only needs to ask for it after state changes that the menu reflects.
@@ -163,4 +164,5 @@ export function broadcastHiddenContentState(): void {
     w.webContents.send('hidden-content-visibility-changed', visible)
   }
   if (onMenuRebuild) onMenuRebuild()
+  notifyClients('visibility.changed', { visible })
 }

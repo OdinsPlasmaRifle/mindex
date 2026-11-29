@@ -44,6 +44,8 @@ export interface Chapter {
   file: string
   favorite: number
   bookmark: number
+  /** 0-based pages bookmarked in the reader, in order. */
+  page_bookmarks: number[]
   created_at: string
 }
 
@@ -115,3 +117,16 @@ export interface ComicSort {
 }
 
 export const DEFAULT_COMIC_SORT: ComicSort = { by: 'name', dir: 'asc' }
+
+export type ReaderKind = 'minlay' | 'system' | 'custom'
+
+/** Which application opens comics. `path` is null for the system default. */
+export interface ReaderConfig {
+  kind: ReaderKind
+  path: string | null
+}
+
+export type ReadResult =
+  | { ok: true }
+  | { ok: false; error: string }
+  | { ok: false; needsReader: true }

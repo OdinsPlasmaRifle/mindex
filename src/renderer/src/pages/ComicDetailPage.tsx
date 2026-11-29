@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { api, localFileUrl } from '../lib/api'
-import { openFile } from '../lib/openFile'
+import { readChapter, readVolume } from '../lib/read'
+import { onBookmarksUpdated } from '../lib/ipcEvents'
+import PageBookmarks from '../components/PageBookmarks'
 import ImageLightbox from '../components/ImageLightbox'
 import TagPool from '../components/TagPool'
 import type { ComicWithVolumes, VolumeWithChapters } from '../types'
@@ -39,16 +41,23 @@ function VolumeAccordion({
     () => Object.fromEntries(vol.chapters.map((ch) => [ch.id, ch.bookmark]))
   )
 
+  // The comic is reloaded when bookmarks change elsewhere (in the reader),
+  // so the flags held here have to follow the new data.
+  useEffect(() => {
+    setVolBookmark(vol.bookmark)
+    setChapterBookmarks(Object.fromEntries(vol.chapters.map((ch) => [ch.id, ch.bookmark])))
+  }, [vol])
+
   const chapters = vol.chapters.filter((c) => c.type === 'chapter')
   const extras = vol.chapters.filter((c) => c.type === 'extra')
 
-  const handleOpen = async (filePath: string): Promise<void> => {
-    await openFile(filePath)
-  }
+  // With minlay a volume is read from its chapter files, so it is readable
+  // even when it has no whole-volume archive.
+  const canReadVolume = !!vol.file || vol.chapters.length > 0
 
-  const handleOpenChapter = (chId: number, filePath: string): void => {
+  const handleOpenChapter = (chId: number): void => {
     markChapterRead(chId)
-    void openFile(filePath)
+    void readChapter(chId)
   }
 
   const handleToggleVolFavorite = async (e: React.MouseEvent): Promise<void> => {
@@ -91,8 +100,8 @@ function VolumeAccordion({
       >
         <div className="flex items-center gap-3 min-w-0 flex-wrap">
           <span
-            className={`font-medium ${vol.file ? 'hover:underline' : ''}`}
-            onClick={vol.file ? (e) => { e.stopPropagation(); handleOpen(vol.file!) } : undefined}
+            className={`font-medium ${canReadVolume ? 'hover:underline' : ''}`}
+            onClick={canReadVolume ? (e) => { e.stopPropagation(); void readVolume(vol.id) } : undefined}
           >
             Volume {vol.number}
           </span>
@@ -103,12 +112,12 @@ function VolumeAccordion({
         <div className="flex items-center gap-3 shrink-0">
           <BookmarkToggle filled={volBookmark === 1} onClick={handleToggleVolBookmark} />
           <HeartToggle filled={volFavorite === 1} onClick={handleToggleVolFavorite} />
-          {vol.file && (
+          {canReadVolume && (
             <span
               role="button"
               onClick={(e) => {
                 e.stopPropagation()
-                handleOpen(vol.file!)
+                void readVolume(vol.id)
               }}
               className="px-3 py-1 text-xs font-medium rounded border border-[var(--border)] hover:bg-[var(--card)] transition-colors"
             >
@@ -137,18 +146,19 @@ function VolumeAccordion({
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-wrap">
                       <span
-                        onClick={() => handleOpenChapter(ch.id, ch.file)}
+                        onClick={() => handleOpenChapter(ch.id)}
                         className="text-sm cursor-pointer hover:underline"
                       >
                         Chapter {ch.number}{ch.increment}
                       </span>
                       <TagPool level="chapter" entityId={ch.id} resource="comics" size="compact" libraryIsHidden={libraryIsHidden} />
+                      <PageBookmarks chapterId={ch.id} file={ch.file} pages={ch.page_bookmarks} />
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <BookmarkToggle filled={chapterBookmarks[ch.id] === 1} onClick={(e) => handleToggleChBookmark(e, ch.id)} />
                       <HeartToggle filled={chapterFavorites[ch.id] === 1} onClick={(e) => handleToggleChFavorite(e, ch.id)} />
                       <button
-                        onClick={() => handleOpenChapter(ch.id, ch.file)}
+                        onClick={() => handleOpenChapter(ch.id)}
                         className="px-3 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                       >
                         Read
@@ -174,18 +184,19 @@ function VolumeAccordion({
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-wrap">
                       <span
-                        onClick={() => handleOpenChapter(ex.id, ex.file)}
+                        onClick={() => handleOpenChapter(ex.id)}
                         className="text-sm cursor-pointer hover:underline"
                       >
                         Extra {ex.number}
                       </span>
                       <TagPool level="chapter" entityId={ex.id} resource="comics" size="compact" libraryIsHidden={libraryIsHidden} />
+                      <PageBookmarks chapterId={ex.id} file={ex.file} pages={ex.page_bookmarks} />
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <BookmarkToggle filled={chapterBookmarks[ex.id] === 1} onClick={(e) => handleToggleChBookmark(e, ex.id)} />
                       <HeartToggle filled={chapterFavorites[ex.id] === 1} onClick={(e) => handleToggleChFavorite(e, ex.id)} />
                       <button
-                        onClick={() => handleOpenChapter(ex.id, ex.file)}
+                        onClick={() => handleOpenChapter(ex.id)}
                         className="px-3 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                       >
                         Read
@@ -240,6 +251,8 @@ export default function ComicDetailPage(): React.JSX.Element {
     loadComic()
     setReadChapterIds(new Set())
   }, [id, randomKey])
+
+  useEffect(() => onBookmarksUpdated(() => void loadComic()), [id])
 
   useEffect(() => {
     if (fromRandom) {
@@ -328,9 +341,10 @@ export default function ComicDetailPage(): React.JSX.Element {
                   Random again
                 </button>
               )}
-              {comic.volumes.length > 0 && comic.volumes[0].file && (
+              {comic.volumes.length > 0 &&
+                (comic.volumes[0].file || comic.volumes[0].chapters.length > 0) && (
                 <button
-                  onClick={() => void openFile(comic.volumes[0].file)}
+                  onClick={() => void readVolume(comic.volumes[0].id)}
                   className="px-3 py-1 text-sm rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
                 >
                   Start reading

@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { onHiddenContentToggled, onHiddenContentVisibilityChanged, onTagsUpdated } from '../lib/ipcEvents'
 import { showError, showSuccess } from '../components/StatusToast'
 import PinSettings from '../components/PinSettings'
+import ReaderSettings from '../components/ReaderSettings'
 import { HiddenIcon } from '../components/icons'
 
 interface TagRow {
@@ -300,6 +301,18 @@ export default function SettingsPage(): React.JSX.Element {
               />
             </button>
           </div>
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold mb-3">Reading</h2>
+
+        <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+          <h3 className="text-sm font-medium">Open comics with</h3>
+          <p className="text-sm text-[var(--muted-foreground)] mb-3">
+            The application used when you read a volume or chapter.
+          </p>
+          <ReaderSettings />
         </div>
       </section>
 

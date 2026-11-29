@@ -12,7 +12,9 @@ import type {
   TagLevel,
   TagResource,
   ComicSortBy,
-  SortDir
+  SortDir,
+  ReaderConfig,
+  ReadResult
 } from '../types'
 
 declare global {
@@ -34,6 +36,14 @@ declare global {
       toggleVolumeBookmark(id: number): Promise<boolean | null>
       toggleChapterBookmark(id: number): Promise<boolean | null>
       openFile(filePath: string): Promise<{ success?: boolean; error?: string }>
+      readChapter(id: number, page?: number): Promise<ReadResult>
+      removePageBookmark(file: string, page: number): Promise<boolean>
+      onBookmarksUpdated(callback: () => void): () => void
+      readVolume(id: number): Promise<ReadResult>
+      getReader(): Promise<ReaderConfig | null>
+      setReader(config: ReaderConfig): Promise<{ ok: boolean; error?: string }>
+      detectMinlay(): Promise<string | null>
+      pickReaderExecutable(): Promise<string | null>
       onHiddenContentToggled(callback: (enabled: boolean) => void): () => void
       getHiddenContentEnabled(): Promise<boolean>
       setHiddenContentEnabled(enabled: boolean): Promise<void>

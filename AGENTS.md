@@ -51,12 +51,24 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
 - **Favourite and bookmark are independent flags** on comic, volume and
   chapter. A bookmark anywhere under a comic makes the comic show in the
   "bookmarks only" filter (`BOOKMARK_VISIBLE_SQL` in `src/main/comics.ts`).
-- **Files open through the OS handler** (`shell.openPath` in `ipc.ts`), with
-  errors surfaced to the user rather than swallowed.
+- **Reading goes through a chosen reader** (`src/main/reader.ts`), stored as
+  JSON under the `reader` settings key. Three kinds: `minlay`, `system` (OS
+  handler), `custom` (any executable, given one file path). The renderer sends
+  a chapter or volume id, never a path; main resolves the files. With no
+  reader saved, main answers `needsReader`, the renderer shows the chooser
+  dialog (`lib/read.ts`, `ReaderChooserModal`) and retries. Only minlay gets a
+  volume as an ordered list of chapter files (`--key <volume directory>`);
+  the others get the volume archive, or failing that the first chapter. A
+  stored executable that no longer exists is an error, not a silent fallback.
+- **`open-file` is for folders only** (comic directory, source path). It still
+  uses the OS handler, with errors surfaced rather than swallowed.
 - **Icons are inline SVG** collected in `src/renderer/src/components/icons.tsx`.
 
 ## Toolchain notes
 
+- Electron no longer downloads its binary when the package is installed; it
+  fetches it on first run. electron-vite does not trigger that and fails with
+  "Electron uninstall", so `postinstall` runs `install-electron` first.
 - TypeScript 7 removed `baseUrl`; path aliases in `tsconfig.web.json` are
   written relative (`./src/...`). The `@` alias is also declared in
   `electron.vite.config.ts`, which is what the bundler uses.
@@ -66,11 +78,44 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
   only and needs Node 22.22+; moving to it is a separate, deliberate change.
 - Tailwind 4 runs through `@tailwindcss/vite`. There is no PostCSS config.
 
-## Planned: minlay integration
+## minlay integration and the local API
 
-`../minlay` is a companion comic viewer. Mindex will launch it and exchange
-bookmark events with it through a shared event log; neither app opens the
-other's database. The contract and the mindex-side work (reader chooser,
-volume read as an ordered chapter list, page bookmarks) are specified in
-`../minlay/AGENTS.md` and `../minlay/tmp/SPEC.md`. Nothing for it exists in
-this repo yet.
+`../minlay` is a companion comic viewer. Mindex owns library data; minlay
+reads and changes it only through mindex's local API and never opens the
+database. Mindex is the only server.
+
+- **Transport** (`src/main/server.ts`): JSON-RPC 2.0, one message per line,
+  over a Unix socket at `<appData>/min-shared/mindex.sock` (a named pipe on
+  Windows), readable only by the user. `mindex.json` beside it tells clients
+  where the socket is and how to start mindex.
+- **Methods** (`src/main/remote.ts`): `hello`, `resolve`, `bookmarks.list`,
+  `bookmarks.add`, `bookmarks.remove`, `tags.get`, `tags.search`, `tags.add`,
+  `tags.remove`, `unlock.request`. Notifications to clients:
+  `bookmarks.changed`, `tags.changed`, `visibility.changed`.
+- **Clients address things by absolute file path**, never by row id. The
+  server maps a path to its comic, volume and chapter (`resolveFile` in
+  `bookmarks.ts`) and re-checks access on every call.
+- **The API obeys the same hidden-content rule as the windows.** Files in a
+  hidden library and hidden tags are left out unless hidden content is
+  currently revealed, and the reply says `locked` without saying what was
+  left out. A concealed hidden tag cannot be attached by guessing its name.
+  `unlock.request` brings up the normal PIN prompt in a mindex window; the
+  PIN never crosses the API.
+- **A chapter's** pageless bookmark flag is exposed as a whole-file bookmark
+  (`page: null`). Volume and comic flags are not exposed: neither is a file.
+- **Page bookmarks** live in `page_bookmark`, keyed by absolute file path so
+  they survive rescans. Queries join them with the
+  `abs_path(source, relative)` SQL function registered in `initDb`.
+- **Anything that changes tags or bookmarks must announce it** to windows and
+  to API clients: use `tagsChanged()` in `tags.ts` and `bookmarksChanged()`
+  in `bookmarks.ts` rather than sending to one window.
+- **Lifecycle** (`src/main/index.ts`): mindex is single-instance. Started with
+  `--background` it has no window. It quits when it has no window and no API
+  client, so closing the window while minlay is reading leaves it running.
+- `src/main/reader.ts` launches minlay: a chapter as one file (optionally
+  `--page n`), a volume as its ordered chapter files with
+  `--key <volume directory>`.
+
+To test without touching real data, run with `XDG_CONFIG_HOME` set to a
+temporary directory (a short path: Unix socket paths are limited to about 100
+characters). That moves `userData` and the socket.

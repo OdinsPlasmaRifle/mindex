@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { ReaderConfig, ReadResult } from '../main/reader'
 
 const api = {
   onComicsUpdated: (callback: () => void): (() => void) => {
@@ -195,6 +196,31 @@ const api = {
 
   openFile: (filePath: string): Promise<{ success?: boolean; error?: string }> =>
     ipcRenderer.invoke('open-file', filePath),
+
+  // Reader APIs
+  readChapter: (id: number, page?: number): Promise<ReadResult> =>
+    ipcRenderer.invoke('read-chapter', id, page),
+
+  removePageBookmark: (file: string, page: number): Promise<boolean> =>
+    ipcRenderer.invoke('remove-page-bookmark', file, page),
+
+  onBookmarksUpdated: (callback: () => void): (() => void) => {
+    const handler = (): void => callback()
+    ipcRenderer.on('bookmarks-updated', handler)
+    return () => ipcRenderer.removeListener('bookmarks-updated', handler)
+  },
+
+  readVolume: (id: number): Promise<ReadResult> => ipcRenderer.invoke('read-volume', id),
+
+  getReader: (): Promise<ReaderConfig | null> => ipcRenderer.invoke('get-reader'),
+
+  setReader: (config: ReaderConfig): Promise<{ ok: boolean; error?: string }> =>
+    ipcRenderer.invoke('set-reader', config),
+
+  detectMinlay: (): Promise<string | null> => ipcRenderer.invoke('detect-minlay'),
+
+  pickReaderExecutable: (): Promise<string | null> =>
+    ipcRenderer.invoke('pick-reader-executable'),
 
   onNavigateSettings: (callback: () => void): (() => void) => {
     const handler = (): void => callback()

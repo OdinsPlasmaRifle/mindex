@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { openFile } from '../lib/openFile'
+import { readChapter, readVolume } from '../lib/read'
 import TagPool from '../components/TagPool'
 import type { VolumeWithChapters } from '../types'
 import { BookmarkToggle, HeartToggle } from '../components/icons'
 import PageMessage from '../components/PageMessage'
+import PageBookmarks from '../components/PageBookmarks'
+import { onBookmarksUpdated } from '../lib/ipcEvents'
 
 export default function VolumePage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -15,6 +17,10 @@ export default function VolumePage(): React.JSX.Element {
   const [volBookmark, setVolBookmark] = useState(0)
   const [chapterFavorites, setChapterFavorites] = useState<Record<number, number>>({})
   const [chapterBookmarks, setChapterBookmarks] = useState<Record<number, number>>({})
+
+  // Bumped when bookmarks change elsewhere (the reader, or a removal here).
+  const [bookmarksVersion, setBookmarksVersion] = useState(0)
+  useEffect(() => onBookmarksUpdated(() => setBookmarksVersion((n) => n + 1)), [])
 
   useEffect(() => {
     if (!id) return
@@ -28,7 +34,7 @@ export default function VolumePage(): React.JSX.Element {
       }
       setLoading(false)
     })
-  }, [id])
+  }, [id, bookmarksVersion])
 
   if (loading) {
     return <PageMessage>Loading...</PageMessage>
@@ -40,10 +46,6 @@ export default function VolumePage(): React.JSX.Element {
 
   const chapters = volume.chapters.filter((c) => c.type === 'chapter')
   const extras = volume.chapters.filter((c) => c.type === 'extra')
-
-  const handleOpen = async (filePath: string): Promise<void> => {
-    await openFile(filePath)
-  }
 
   const handleToggleVolFavorite = async (e: React.MouseEvent): Promise<void> => {
     e.stopPropagation()
@@ -82,9 +84,9 @@ export default function VolumePage(): React.JSX.Element {
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-2">Volume {volume.number}</h1>
           <div className="flex items-center gap-2 mt-2">
-            {volume.file && (
+            {(volume.file || volume.chapters.length > 0) && (
               <button
-                onClick={() => handleOpen(volume.file!)}
+                onClick={() => void readVolume(volume.id)}
                 className="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium hover:opacity-90 transition-opacity"
               >
                 Read Full Volume
@@ -110,12 +112,13 @@ export default function VolumePage(): React.JSX.Element {
                   <div className="flex items-center gap-3 min-w-0 flex-wrap">
                     <span className="font-medium">Chapter {ch.number}{ch.increment}</span>
                     <TagPool level="chapter" entityId={ch.id} resource="comics" size="compact" libraryIsHidden={volume.library_is_hidden === 1} />
+                    <PageBookmarks chapterId={ch.id} file={ch.file} pages={ch.page_bookmarks} />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <BookmarkToggle filled={chapterBookmarks[ch.id] === 1} onClick={(e) => handleToggleChBookmark(e, ch.id)} />
                     <HeartToggle filled={chapterFavorites[ch.id] === 1} onClick={(e) => handleToggleChFavorite(e, ch.id)} />
                     <button
-                      onClick={() => handleOpen(ch.file)}
+                      onClick={() => void readChapter(ch.id)}
                       className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                     >
                       Read
@@ -139,12 +142,13 @@ export default function VolumePage(): React.JSX.Element {
                   <div className="flex items-center gap-3 min-w-0 flex-wrap">
                     <span className="font-medium">Extra {ex.number}</span>
                     <TagPool level="chapter" entityId={ex.id} resource="comics" size="compact" libraryIsHidden={volume.library_is_hidden === 1} />
+                    <PageBookmarks chapterId={ex.id} file={ex.file} pages={ex.page_bookmarks} />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <BookmarkToggle filled={chapterBookmarks[ex.id] === 1} onClick={(e) => handleToggleChBookmark(e, ex.id)} />
                     <HeartToggle filled={chapterFavorites[ex.id] === 1} onClick={(e) => handleToggleChFavorite(e, ex.id)} />
                     <button
-                      onClick={() => handleOpen(ex.file)}
+                      onClick={() => void readChapter(ex.id)}
                       className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                     >
                       Read

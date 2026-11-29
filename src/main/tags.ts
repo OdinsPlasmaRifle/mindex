@@ -1,9 +1,64 @@
-import { ipcMain } from 'electron'
+import { BrowserWindow, ipcMain } from 'electron'
 import { getDb } from './db'
 import { getHiddenContentVisible } from './hiddenContent'
+import { notifyClients } from './server'
 
 // Tags can be attached at the comic, volume or chapter level. Hidden tags are
 // filtered out of every read path unless hidden content is currently revealed.
+
+export type TagLevel = 'comic' | 'volume' | 'chapter'
+
+/** Tells every window, and every API client, that tags changed. */
+function tagsChanged(): void {
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send('tags-updated')
+  notifyClients('tags.changed')
+}
+
+/** Returns the tag with this name, creating it if needed. */
+export function createTag(
+  name: string,
+  resource: string,
+  isHidden: boolean
+): { id: number; name: string; resource: string; is_hidden: number } {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Tag name cannot be empty')
+  const row = getDb()
+    .prepare(
+      'INSERT INTO tag (name, resource, is_hidden) VALUES (?, ?, ?) ON CONFLICT(name, resource) DO UPDATE SET name = excluded.name RETURNING id, name, resource, is_hidden'
+    )
+    .get(trimmed, resource, isHidden ? 1 : 0) as {
+    id: number
+    name: string
+    resource: string
+    is_hidden: number
+  }
+  tagsChanged()
+  return row
+}
+
+export function attachTag(level: TagLevel, entityId: number, tagId: number): void {
+  const db = getDb()
+  if (level === 'comic') {
+    db.prepare('INSERT OR IGNORE INTO comic_tag (comic_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
+  } else if (level === 'volume') {
+    db.prepare('INSERT OR IGNORE INTO volume_tag (volume_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
+  } else {
+    db.prepare('INSERT OR IGNORE INTO chapter_tag (chapter_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
+  }
+  tagsChanged()
+}
+
+export function detachTag(level: TagLevel, entityId: number, tagId: number): void {
+  const db = getDb()
+  if (level === 'comic') {
+    db.prepare('DELETE FROM comic_tag WHERE comic_id = ? AND tag_id = ?').run(entityId, tagId)
+  } else if (level === 'volume') {
+    db.prepare('DELETE FROM volume_tag WHERE volume_id = ? AND tag_id = ?').run(entityId, tagId)
+  } else {
+    db.prepare('DELETE FROM chapter_tag WHERE chapter_id = ? AND tag_id = ?').run(entityId, tagId)
+  }
+  tagsChanged()
+}
 
 export function registerTagHandlers(): void {
   ipcMain.handle(
@@ -27,23 +82,8 @@ export function registerTagHandlers(): void {
 
   ipcMain.handle(
     'create-tag',
-    (event, name: string, resource: string, isHidden: boolean = false) => {
-      const trimmed = name.trim()
-      if (!trimmed) throw new Error('Tag name cannot be empty')
-      const db = getDb()
-      const row = db
-        .prepare(
-          'INSERT INTO tag (name, resource, is_hidden) VALUES (?, ?, ?) ON CONFLICT(name, resource) DO UPDATE SET name = excluded.name RETURNING id, name, resource, is_hidden'
-        )
-        .get(trimmed, resource, isHidden ? 1 : 0) as {
-        id: number
-        name: string
-        resource: string
-        is_hidden: number
-      }
-      event.sender.send('tags-updated')
-      return row
-    }
+    (_event, name: string, resource: string, isHidden: boolean = false) =>
+      createTag(name, resource, isHidden)
   )
 
   ipcMain.handle('get-comic-tags', (_event, comicId: number) => {
@@ -100,34 +140,12 @@ export function registerTagHandlers(): void {
       .all(chapterId) as Array<{ id: number; name: string; is_hidden: number; direct: 1; count: number }>
   })
 
-  ipcMain.handle(
-    'attach-tag',
-    (event, level: 'comic' | 'volume' | 'chapter', entityId: number, tagId: number) => {
-      const db = getDb()
-      if (level === 'comic') {
-        db.prepare('INSERT OR IGNORE INTO comic_tag (comic_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
-      } else if (level === 'volume') {
-        db.prepare('INSERT OR IGNORE INTO volume_tag (volume_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
-      } else {
-        db.prepare('INSERT OR IGNORE INTO chapter_tag (chapter_id, tag_id) VALUES (?, ?)').run(entityId, tagId)
-      }
-      event.sender.send('tags-updated')
-    }
+  ipcMain.handle('attach-tag', (_event, level: TagLevel, entityId: number, tagId: number) =>
+    attachTag(level, entityId, tagId)
   )
 
-  ipcMain.handle(
-    'detach-tag',
-    (event, level: 'comic' | 'volume' | 'chapter', entityId: number, tagId: number) => {
-      const db = getDb()
-      if (level === 'comic') {
-        db.prepare('DELETE FROM comic_tag WHERE comic_id = ? AND tag_id = ?').run(entityId, tagId)
-      } else if (level === 'volume') {
-        db.prepare('DELETE FROM volume_tag WHERE volume_id = ? AND tag_id = ?').run(entityId, tagId)
-      } else {
-        db.prepare('DELETE FROM chapter_tag WHERE chapter_id = ? AND tag_id = ?').run(entityId, tagId)
-      }
-      event.sender.send('tags-updated')
-    }
+  ipcMain.handle('detach-tag', (_event, level: TagLevel, entityId: number, tagId: number) =>
+    detachTag(level, entityId, tagId)
   )
 
   ipcMain.handle(
@@ -164,7 +182,7 @@ export function registerTagHandlers(): void {
 
   ipcMain.handle(
     'update-tag',
-    (event, id: number, opts: { name?: string; isHidden?: boolean }) => {
+    (_event, id: number, opts: { name?: string; isHidden?: boolean }) => {
       const db = getDb()
       const sets: string[] = []
       const params: unknown[] = []
@@ -181,15 +199,15 @@ export function registerTagHandlers(): void {
       if (sets.length === 0) return false
       params.push(id)
       const result = db.prepare(`UPDATE tag SET ${sets.join(', ')} WHERE id = ?`).run(...params)
-      if (result.changes > 0) event.sender.send('tags-updated')
+      if (result.changes > 0) tagsChanged()
       return result.changes > 0
     }
   )
 
-  ipcMain.handle('delete-tag', (event, id: number) => {
+  ipcMain.handle('delete-tag', (_event, id: number) => {
     const db = getDb()
     const result = db.prepare('DELETE FROM tag WHERE id = ?').run(id)
-    if (result.changes > 0) event.sender.send('tags-updated')
+    if (result.changes > 0) tagsChanged()
     return result.changes > 0
   })
 

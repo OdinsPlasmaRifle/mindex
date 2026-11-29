@@ -37,6 +37,7 @@ function shared<T>(subscribe: (cb: (value: T) => void) => Unsubscribe) {
 
 export const onComicsUpdated = shared<void>((cb) => api.onComicsUpdated(cb))
 export const onTagsUpdated = shared<void>((cb) => api.onTagsUpdated(cb))
+export const onBookmarksUpdated = shared<void>((cb) => api.onBookmarksUpdated(cb))
 export const onImportStarted = shared<void>((cb) => api.onImportStarted(cb))
 export const onImportFinished = shared<void>((cb) => api.onImportFinished(cb))
 export const onHiddenContentToggled = shared<boolean>((cb) => api.onHiddenContentToggled(cb))

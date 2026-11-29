@@ -92,6 +92,10 @@ src/
     ipc.ts           IPC wiring only — delegates to the modules below
     scan.ts          Filesystem scanning: folder/file name parsing, import, refresh
     comics.ts        Comic/volume/chapter queries, sorting, favourites
+    reader.ts        Which application opens comics, and launching it
+    server.ts        Local API socket that the reader (minlay) connects to
+    remote.ts        The API's methods
+    bookmarks.ts     Chapter and page bookmarks, addressed by file path
     library.ts       Libraries and their sources
     tags.ts          Tag CRUD and attach/detach at comic, volume or chapter level
     hiddenContent.ts Hidden-content enable/reveal state and PIN verification

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { localFileUrl } from '../lib/api'
 import { generateIdenticon } from '../lib/identicon'
 import type { LibraryWithCount } from '../types'
@@ -10,6 +10,16 @@ interface LibraryCardProps {
 }
 
 export default function LibraryCard({ library, sourceMissing }: LibraryCardProps): React.JSX.Element {
+  const navigate = useNavigate()
+
+  // The whole card is a link, and a link may not contain another link, so the
+  // overlay actions are buttons that navigate themselves.
+  const openEdit = (e: React.MouseEvent): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    navigate(`/library/${library.id}/edit`)
+  }
+
   return (
     <Link
       to={`/library/${library.id}`}
@@ -23,27 +33,29 @@ export default function LibraryCard({ library, sourceMissing }: LibraryCardProps
         />
         <div className="absolute bottom-2 right-2 flex items-center gap-1.5">
           {sourceMissing && (
-            <Link
-              to={`/library/${library.id}/edit`}
-              onClick={(e) => e.stopPropagation()}
-              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors"
+            <button
+              type="button"
+              onClick={openEdit}
+              className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors cursor-pointer"
               title="Sources cannot be found"
+              aria-label="Sources cannot be found — edit library"
             >
               <WarningIcon className="w-4 h-4 text-red-500" />
-            </Link>
+            </button>
           )}
           {library.is_hidden === 1 && (
             <div className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60">
               <HiddenIcon className="w-4 h-4 text-white" />
             </div>
           )}
-          <Link
-            to={`/library/${library.id}/edit`}
-            onClick={(e) => e.stopPropagation()}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors"
+          <button
+            type="button"
+            onClick={openEdit}
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors cursor-pointer"
+            aria-label="Edit library"
           >
             <CogIcon className="w-4 h-4 text-white" />
-          </Link>
+          </button>
         </div>
         <div className="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-medium rounded bg-black/60 text-white uppercase tracking-wider">
           {library.media_type}

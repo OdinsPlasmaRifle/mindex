@@ -4,7 +4,7 @@ import { join, relative } from 'path'
 
 let db: Database.Database
 
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 9
 
 const SCHEMA = `
   CREATE TABLE schema_version (
@@ -107,6 +107,16 @@ const SCHEMA = `
   CREATE INDEX idx_volume_tag_tag ON volume_tag(tag_id, volume_id);
   CREATE INDEX idx_chapter_tag_tag ON chapter_tag(tag_id, chapter_id);
   CREATE INDEX idx_tag_resource_name ON tag(resource, name);
+
+  -- Bookmarks on a specific page, made in the reader (minlay) through the local API.
+  -- Keyed by absolute path: that is all the two apps have in common, and it
+  -- keeps bookmarks for files that have not been scanned yet.
+  CREATE TABLE page_bookmark (
+    file TEXT NOT NULL,
+    page INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (file, page)
+  );
 `
 
 function migrateV1toV2(): void {
@@ -210,6 +220,31 @@ function migrateV6toV7(): void {
   db.prepare('UPDATE schema_version SET version = 7').run()
 }
 
+/** Page bookmarks, for the minlay integration. (event_state is dropped again in v9.) */
+function migrateV7toV8(): void {
+  db.exec(`
+    CREATE TABLE page_bookmark (
+      file TEXT NOT NULL,
+      page INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (file, page)
+    );
+    CREATE TABLE event_state (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      last_seq INTEGER NOT NULL DEFAULT 0,
+      backfilled INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT INTO event_state (id) VALUES (1);
+  `)
+  db.prepare('UPDATE schema_version SET version = 8').run()
+}
+
+/** The shared event log was replaced by the local API; its cursor is no longer needed. */
+function migrateV8toV9(): void {
+  db.exec('DROP TABLE IF EXISTS event_state')
+  db.prepare('UPDATE schema_version SET version = 9').run()
+}
+
 function migrateV3toV4(): void {
   db.exec(`
     CREATE TABLE chapter_new (
@@ -240,6 +275,13 @@ export function initDb(): void {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
 
+  // Stored paths are relative to their source root. This gives SQL the same
+  // absolute path the rest of the app builds with path.join, so queries can
+  // match against things keyed by absolute path (page bookmarks).
+  db.function('abs_path', { deterministic: true }, (source: unknown, rel: unknown) =>
+    typeof source === 'string' && typeof rel === 'string' ? join(source, rel) : null
+  )
+
   const row = db.prepare(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_version'"
   ).get()
@@ -267,6 +309,12 @@ export function initDb(): void {
         }
         if (versionRow.version < 7) {
           migrateV6toV7()
+        }
+        if (versionRow.version < 8) {
+          migrateV7toV8()
+        }
+        if (versionRow.version < 9) {
+          migrateV8toV9()
         }
       })
       migrate()

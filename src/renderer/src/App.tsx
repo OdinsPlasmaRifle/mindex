@@ -5,6 +5,7 @@ import { onImportFinished, onImportStarted } from './lib/ipcEvents'
 import { showStatus } from './components/StatusToast'
 import StatusToast from './components/StatusToast'
 import HiddenContentToggle from './components/HiddenContentToggle'
+import ReaderChooserModal from './components/ReaderChooserModal'
 import LibrariesPage from './pages/LibrariesPage'
 import LibraryComicsPage from './pages/LibraryComicsPage'
 import AddLibraryPage from './pages/AddLibraryPage'
@@ -70,6 +71,7 @@ export default function App(): React.JSX.Element {
         <Route path="/settings" element={<SettingsPage />} />
       </Routes>
       <HiddenContentToggle />
+      <ReaderChooserModal />
       <StatusToast />
     </HashRouter>
   )

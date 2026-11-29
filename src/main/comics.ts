@@ -24,6 +24,13 @@ const BOOKMARK_VISIBLE_SQL = `(
   c.bookmark = 1
   OR EXISTS (SELECT 1 FROM volume v WHERE v.comic_id = c.id AND v.bookmark = 1)
   OR EXISTS (SELECT 1 FROM volume v JOIN chapter ch ON ch.volume_id = v.id WHERE v.comic_id = c.id AND ch.bookmark = 1)
+  OR EXISTS (
+    SELECT 1 FROM volume v
+    JOIN chapter ch ON ch.volume_id = v.id
+    JOIN source bs ON bs.id = c.source_id
+    JOIN page_bookmark pb ON pb.file = abs_path(bs.path, ch.file)
+    WHERE v.comic_id = c.id
+  )
 )`
 
 // Sort keys are interpolated into SQL, so they are resolved through this
@@ -62,12 +69,32 @@ function absolutize(row: Row, ...keys: string[]): string | null {
   return sourcePath
 }
 
+/** Page bookmarks for a set of absolute file paths, as file -> sorted pages. */
+export function getPageBookmarks(files: string[]): Map<string, number[]> {
+  const result = new Map<string, number[]>()
+  if (files.length === 0) return result
+  const placeholders = files.map(() => '?').join(',')
+  const rows = getDb()
+    .prepare(`SELECT file, page FROM page_bookmark WHERE file IN (${placeholders}) ORDER BY file, page`)
+    .all(...files) as Array<{ file: string; page: number }>
+  for (const row of rows) {
+    const pages = result.get(row.file)
+    if (pages) pages.push(row.page)
+    else result.set(row.file, [row.page])
+  }
+  return result
+}
+
 function chaptersFor(volumeId: number, sourcePath: string | null): Row[] {
   const chapters = getDb().prepare(CHAPTERS_BY_VOLUME_SQL).all(volumeId) as Row[]
   if (sourcePath) {
     for (const chapter of chapters) {
       chapter.file = resolveSourcePath(sourcePath, chapter.file as string)
     }
+  }
+  const pageBookmarks = getPageBookmarks(chapters.map((chapter) => chapter.file as string))
+  for (const chapter of chapters) {
+    chapter.page_bookmarks = pageBookmarks.get(chapter.file as string) ?? []
   }
   return chapters
 }
@@ -186,6 +213,20 @@ export function getVolume(id: number): Row | null {
 
   const sourcePath = absolutize(volume, 'directory', 'file')
   return { ...volume, chapters: chaptersFor(id, sourcePath) }
+}
+
+/** Absolute path of a chapter's file, or null when the chapter is unknown. */
+export function getChapterFile(id: number): string | null {
+  const row = getDb()
+    .prepare(
+      `SELECT ch.file, s.path as source_path FROM chapter ch
+       JOIN volume v ON v.id = ch.volume_id
+       JOIN comic c ON c.id = v.comic_id
+       LEFT JOIN source s ON s.id = c.source_id WHERE ch.id = ?`
+    )
+    .get(id) as { file: string; source_path: string | null } | undefined
+  if (!row) return null
+  return row.source_path ? resolveSourcePath(row.source_path, row.file) : row.file
 }
 
 export function deleteComic(id: number): boolean {
