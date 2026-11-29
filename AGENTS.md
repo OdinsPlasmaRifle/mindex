@@ -11,7 +11,7 @@ a decision here changes, update it in the same change.
 Requires Node 22.12+ (`.nvmrc`). Node 20 cannot install the current toolchain.
 
 ```sh
-npm ci --include=dev   # also rebuilds better-sqlite3 for Electron (postinstall)
+npm ci --include=dev   # no compiler needed; install scripts are off (.npmrc)
 npm run dev            # hot-reload dev app
 npm run typecheck      # tsc over main/preload and renderer
 npm run build          # bundle main, preload, renderer into out/
@@ -66,9 +66,15 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
 
 ## Toolchain notes
 
-- Electron no longer downloads its binary when the package is installed; it
-  fetches it on first run. electron-vite does not trigger that and fails with
-  "Electron uninstall", so `postinstall` runs `install-electron` first.
+- **Install scripts are off** (`ignore-scripts=true` in `.npmrc`).
+  better-sqlite3 13 ships N-API binaries in its package that work in Node and
+  Electron alike, but `npm ci` ignores its `gypfile: false` and tries to
+  compile it, which fails on a machine with no C++ toolchain. Nothing else
+  here needs an install script. Do not add `electron-rebuild` back, and keep
+  `npmRebuild: false` in `electron-builder.yml` for the same reason.
+- Electron downloads its binary on first run, not on install. The `dev` and
+  `start` scripts run `install-electron` first, which does nothing once the
+  binary is there. Without it electron-vite fails with "Electron uninstall".
 - TypeScript 7 removed `baseUrl`; path aliases in `tsconfig.web.json` are
   written relative (`./src/...`). The `@` alias is also declared in
   `electron.vite.config.ts`, which is what the bundler uses.

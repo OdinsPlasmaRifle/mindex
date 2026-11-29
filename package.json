@@ -4,12 +4,11 @@
   "description": "Mindex - Desktop app for indexing and browsing a local media collection",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "install-electron && electron-vite dev",
     "dev:quiet": "electron-vite dev 2>&1 | grep -v 'Fontconfig warning'",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "start": "electron-vite preview",
-    "postinstall": "install-electron && electron-rebuild -f -w better-sqlite3",
+    "start": "install-electron && electron-vite preview",
     "package:win": "electron-vite build && electron-builder --win",
     "package:linux": "electron-vite build && electron-builder --linux",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
@@ -22,7 +21,6 @@
   "devDependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "@electron/rebuild": "^4.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.9.0",
