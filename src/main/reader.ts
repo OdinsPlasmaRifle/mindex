@@ -1,6 +1,6 @@
 import { app, dialog, shell, type BrowserWindow } from 'electron'
 import { spawn } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { basename, delimiter, join } from 'path'
 import { pathToFileURL } from 'url'
 import { getChapterFile, getVolume } from './comics'
@@ -20,7 +20,10 @@ export type ReaderKind = 'minlay' | 'system' | 'custom'
 
 export interface ReaderConfig {
   kind: ReaderKind
-  /** Executable path. Null for `system`. */
+  /**
+   * Executable path. Null for `system`, and for `minlay` when it is found
+   * automatically, so the reader keeps working if minlay moves or updates.
+   */
   path: string | null
 }
 
@@ -42,8 +45,9 @@ export function getReader(): ReaderConfig | null {
     const parsed = JSON.parse(row.value) as Partial<ReaderConfig>
     if (!parsed.kind || !READER_KINDS.includes(parsed.kind)) return null
     if (parsed.kind === 'system') return { kind: 'system', path: null }
-    if (typeof parsed.path !== 'string' || !parsed.path) return null
-    return { kind: parsed.kind, path: parsed.path }
+    const path = typeof parsed.path === 'string' && parsed.path ? parsed.path : null
+    if (parsed.kind === 'custom' && !path) return null
+    return { kind: parsed.kind, path }
   } catch {
     return null
   }
@@ -53,10 +57,11 @@ export function setReader(config: ReaderConfig): { ok: boolean; error?: string }
   if (!config || !READER_KINDS.includes(config.kind)) {
     return { ok: false, error: 'Unknown reader type.' }
   }
-  const path = config.kind === 'system' ? null : config.path
-  if (config.kind !== 'system') {
-    if (!path) return { ok: false, error: 'Choose the application to use.' }
-    if (!existsSync(path)) return { ok: false, error: `Application not found: ${path}` }
+  const path = config.kind === 'system' ? null : config.path || null
+  if (path && !existsSync(path)) return { ok: false, error: `Application not found: ${path}` }
+  if (config.kind === 'custom' && !path) return { ok: false, error: 'Choose the application to use.' }
+  if (config.kind === 'minlay' && !path && !detectMinlay()) {
+    return { ok: false, error: 'Minlay was not found. Choose where it is installed.' }
   }
   getDb()
     .prepare(
@@ -67,28 +72,60 @@ export function setReader(config: ReaderConfig): { ok: boolean; error?: string }
 }
 
 /**
- * Looks for an installed minlay so the usual case needs no browsing: on PATH,
- * then where its installers put it. Returns null when it is somewhere else
- * (an AppImage, say), and the user picks it by hand.
+ * How to start minlay without being told where it is. Minlay records its own
+ * launch command in the shared folder every time it runs (the same way
+ * mindex does for minlay), which covers an installer, an AppImage and a
+ * development checkout alike. Failing that, the usual install locations.
  */
-export function detectMinlay(): string | null {
+function findMinlay(): string[] | null {
+  try {
+    const file = join(app.getPath('appData'), 'min-shared', 'minlay.json')
+    const data = JSON.parse(readFileSync(file, 'utf8')) as { exec?: unknown }
+    if (
+      Array.isArray(data.exec) &&
+      data.exec.length > 0 &&
+      data.exec.every((part) => typeof part === 'string') &&
+      existsSync(data.exec[0])
+    ) {
+      return data.exec as string[]
+    }
+  } catch {
+    // Minlay has not run yet, or the file is unreadable: try the fallbacks.
+  }
+
   const isWindows = process.platform === 'win32'
   const names = isWindows ? ['minlay.exe', 'Minlay.exe'] : ['minlay']
   const candidates: string[] = []
-
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (dir) for (const name of names) candidates.push(join(dir, name))
   }
   if (isWindows) {
-    const localAppData = process.env.LOCALAPPDATA
-    if (localAppData) candidates.push(join(localAppData, 'Programs', 'Minlay', 'Minlay.exe'))
-    const programFiles = process.env.ProgramFiles
-    if (programFiles) candidates.push(join(programFiles, 'Minlay', 'Minlay.exe'))
+    for (const base of [process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs'), process.env.ProgramFiles]) {
+      if (!base) continue
+      for (const folder of ['Minlay', 'minlay']) candidates.push(join(base, folder, 'Minlay.exe'))
+    }
   } else {
     candidates.push('/opt/Minlay/minlay')
   }
+  const found = candidates.find((candidate) => existsSync(candidate))
+  return found ? [found] : null
+}
 
-  return candidates.find((candidate) => existsSync(candidate)) ?? null
+/** Where minlay was found, for display. Null when it has to be chosen by hand. */
+export function detectMinlay(): string | null {
+  const command = findMinlay()
+  // A development checkout runs as "electron <app folder>"; the folder is the
+  // part worth showing.
+  return command ? command[command.length - 1] : null
+}
+
+/**
+ * The command that starts minlay: a location chosen by hand if it still
+ * exists, otherwise wherever minlay was found.
+ */
+function minlayCommand(reader: ReaderConfig): string[] | null {
+  if (reader.path && existsSync(reader.path)) return [reader.path]
+  return findMinlay()
 }
 
 export async function pickReaderExecutable(win: BrowserWindow): Promise<string | null> {
@@ -125,15 +162,16 @@ async function openWithSystem(filePath: string): Promise<ReadResult> {
 }
 
 /** Starts the reader detached, so it outlives mindex and never blocks it. */
-function launch(executable: string, args: string[]): Promise<ReadResult> {
-  if (!existsSync(executable)) {
+function launch(command: string[] | null, args: string[]): Promise<ReadResult> {
+  if (!command || !existsSync(command[0])) {
     return Promise.resolve({
       ok: false,
-      error: `Reader not found at ${executable}. Choose another one in Settings.`
+      error: 'The reader could not be found. Choose it again in Settings.'
     })
   }
+  const [executable, ...leading] = command
   return new Promise((resolve) => {
-    const child = spawn(executable, args, { detached: true, stdio: 'ignore' })
+    const child = spawn(executable, [...leading, ...args], { detached: true, stdio: 'ignore' })
     child.once('error', (err) => {
       console.error('reader: failed to launch', executable, err)
       resolve({ ok: false, error: `Could not start ${basename(executable)}: ${err.message}` })
@@ -157,7 +195,7 @@ function openSingle(reader: ReaderConfig, filePath: string): Promise<ReadResult>
   const missing = missingFile([filePath])
   if (missing) return Promise.resolve(missing)
   if (reader.kind === 'system') return openWithSystem(filePath)
-  return launch(reader.path!, [filePath])
+  return launch(reader.kind === 'minlay' ? minlayCommand(reader) : [reader.path!], [filePath])
 }
 
 /** `page` (0-based) opens the chapter there. Only minlay can honour it. */
@@ -171,7 +209,7 @@ export async function readChapter(chapterId: number, page?: number): Promise<Rea
   if (reader.kind === 'minlay' && Number.isInteger(page)) {
     const missing = missingFile([file])
     if (missing) return missing
-    return launch(reader.path!, ['--page', String(page), file])
+    return launch(minlayCommand(reader), ['--page', String(page), file])
   }
   return openSingle(reader, file)
 }
@@ -191,7 +229,7 @@ export async function readVolume(volumeId: number): Promise<ReadResult> {
     if (missing) return missing
     // The volume directory is the book key: stable across rescans, and it stays
     // the same when a chapter is added, so minlay can still resume the volume.
-    return launch(reader.path!, ['--key', volume.directory as string, ...chapterFiles])
+    return launch(minlayCommand(reader), ['--key', volume.directory as string, ...chapterFiles])
   }
 
   const fallback = archive ?? chapterFiles[0]

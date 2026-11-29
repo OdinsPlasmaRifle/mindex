@@ -58,8 +58,14 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
   reader saved, main answers `needsReader`, the renderer shows the chooser
   dialog (`lib/read.ts`, `ReaderChooserModal`) and retries. Only minlay gets a
   volume as an ordered list of chapter files (`--key <volume directory>`);
-  the others get the volume archive, or failing that the first chapter. A
-  stored executable that no longer exists is an error, not a silent fallback.
+  the others get the volume archive, or failing that the first chapter.
+- **Minlay is found, not configured.** Minlay writes its launch command to
+  `<appData>/min-shared/minlay.json` each time it runs; `findMinlay` in
+  `reader.ts` reads that, then falls back to `PATH` and the usual install
+  folders. The `minlay` reader is normally saved with no path, so it keeps
+  working when minlay moves or updates. A path chosen by hand takes priority
+  while it exists. A `custom` reader whose executable is gone is an error,
+  not a silent fallback.
 - **`open-file` is for folders only** (comic directory, source path). It still
   uses the OS handler, with errors surfaced rather than swallowed.
 - **Icons are inline SVG** collected in `src/renderer/src/components/icons.tsx`.
