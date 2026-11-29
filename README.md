@@ -18,7 +18,7 @@ Desktop application for indexing and browsing a local media collection. Built wi
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) v22 LTS (v20 works, but warns on install)
+- [Node.js](https://nodejs.org/) 22.12 or newer (`.nvmrc` pins 22; Node 20 no longer works)
 - Native build tools, to compile `better-sqlite3` for Electron:
   - **Windows:** [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the "Desktop development with C++" workload, plus [Python 3](https://www.python.org/downloads/)
   - **Linux:** `build-essential`, `python3`
@@ -36,6 +36,12 @@ Start the app in development mode with hot reload:
 
 ```sh
 npm run dev
+```
+
+Type-check the main, preload and renderer code:
+
+```sh
+npm run typecheck
 ```
 
 Build the app (main, preload, and renderer) without packaging:
