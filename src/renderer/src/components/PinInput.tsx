@@ -38,6 +38,17 @@ export default function PinInput({
     if (autoFocus) inputs.current[0]?.focus()
   }, [autoFocus])
 
+  // The boxes are disabled while a PIN is being checked, and a disabled input
+  // drops focus. When they come back (a wrong PIN, say) put the cursor where
+  // typing continues, so the user can retry without reaching for the mouse.
+  const wasDisabled = useRef(disabled)
+  useEffect(() => {
+    if (wasDisabled.current && !disabled && autoFocus) {
+      inputs.current[Math.min(value.length, PIN_LENGTH - 1)]?.focus()
+    }
+    wasDisabled.current = disabled
+  }, [disabled, autoFocus, value])
+
   const commit = (next: string): void => {
     onChange(next)
     if (next.length === PIN_LENGTH) onComplete?.(next)
