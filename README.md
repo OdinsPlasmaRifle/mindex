@@ -9,9 +9,9 @@ Desktop application for indexing and browsing a local media collection. Built wi
 ```
 <source directory>/
   Series Name (Author)/
-    Series Name Icon.jpg          # optional cover art
+    Series Name Icon.jpg          # Optional cover art
     Series Name Vol. 01/
-      Series Name Vol. 01.cbz     # optional whole-volume file
+      Series Name Vol. 01.cbz     # Optional whole-volume file
       Series Name Ch. 01.cbz
       Series Name Extra 01.cbz
 ```
