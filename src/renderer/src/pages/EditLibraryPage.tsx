@@ -306,8 +306,8 @@ export default function EditLibraryPage(): React.JSX.Element {
         <section className="mb-6">
           <h2 className="text-lg font-semibold mb-2 text-red-500">Danger Zone</h2>
           <p className="text-sm text-[var(--muted-foreground)] mb-4">
-            Permanently delete this library and all its content (comics, volumes, chapters, and sources).
-            This action cannot be undone.
+            Remove this library from Mindex, along with everything Mindex holds about its comics
+            (tags, favourites and bookmarks). The comic files on disk are not touched.
           </p>
           <button
             type="button"
@@ -322,7 +322,7 @@ export default function EditLibraryPage(): React.JSX.Element {
           open={confirmingDelete}
           onClose={() => setConfirmingDelete(false)}
           title="Delete Library"
-          description="This permanently deletes the library and all its comics, volumes, chapters and sources. It cannot be undone."
+          description="This removes the library from Mindex, along with the tags, favourites and bookmarks of its comics. Your comic files are not deleted. It cannot be undone."
           confirmLabel="Delete Library"
           requireText="DELETE"
           onConfirm={async () => {

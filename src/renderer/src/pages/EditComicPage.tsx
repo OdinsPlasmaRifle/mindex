@@ -101,8 +101,8 @@ export default function EditComicPage(): React.JSX.Element {
         <section className="mb-6">
           <h2 className="text-lg font-semibold mb-2 text-red-500">Danger Zone</h2>
           <p className="text-sm text-[var(--muted-foreground)] mb-4">
-            Permanently delete this comic and all its content (volumes, chapters, and extras).
-            This action cannot be undone.
+            Remove this comic from Mindex, along with its tags, favourites and bookmarks.
+            The comic's files on disk are not touched.
           </p>
           <button
             type="button"
@@ -117,7 +117,7 @@ export default function EditComicPage(): React.JSX.Element {
           open={confirmingDelete}
           onClose={() => setConfirmingDelete(false)}
           title="Delete Comic"
-          description="This permanently deletes the comic and all its volumes, chapters and extras. It cannot be undone."
+          description="This removes the comic from Mindex, along with its tags, favourites and bookmarks. Its files are not deleted. It cannot be undone."
           confirmLabel="Delete Comic"
           onConfirm={async () => {
             await api.deleteComic(comic.id)

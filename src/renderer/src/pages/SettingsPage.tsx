@@ -371,7 +371,7 @@ export default function SettingsPage(): React.JSX.Element {
         <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
           <h3 className="text-sm font-medium mb-1">Clear All Data</h3>
           <p className="text-sm text-[var(--muted-foreground)] mb-3">
-            Permanently remove all libraries, comics, volumes, chapters, sources, and settings. This cannot be undone.
+            Remove every library, tag, favourite, bookmark and setting from Mindex. The comic files on disk are not touched.
           </p>
 
           <button
@@ -386,7 +386,7 @@ export default function SettingsPage(): React.JSX.Element {
           open={clearAllConfirm}
           onClose={() => setClearAllConfirm(false)}
           title="Clear All Data"
-          description="This permanently removes all libraries, comics, volumes, chapters, sources and settings. It cannot be undone."
+          description="This removes every library, tag, favourite, bookmark and setting from Mindex. Your comic files are not deleted. It cannot be undone."
           confirmLabel="Clear All Data"
           busyLabel="Clearing..."
           requireText="DELETE"
