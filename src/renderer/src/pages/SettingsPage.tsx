@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { onHiddenContentToggled, onHiddenContentVisibilityChanged, onTagsUpdated } from '../lib/ipcEvents'
 import { showError, showSuccess } from '../components/StatusToast'
+import ConfirmModal from '../components/ConfirmModal'
 import PinSettings from '../components/PinSettings'
 import ReaderSettings from '../components/ReaderSettings'
 import { HiddenIcon } from '../components/icons'
@@ -228,7 +229,6 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
 export default function SettingsPage(): React.JSX.Element {
   const [hiddenEnabled, setHiddenEnabled] = useState(false)
   const [clearAllConfirm, setClearAllConfirm] = useState(false)
-  const [clearAllText, setClearAllText] = useState('')
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
 
   const handleExport = async (): Promise<void> => {
@@ -374,49 +374,28 @@ export default function SettingsPage(): React.JSX.Element {
             Permanently remove all libraries, comics, volumes, chapters, sources, and settings. This cannot be undone.
           </p>
 
-          {!clearAllConfirm ? (
-            <button
-              onClick={() => setClearAllConfirm(true)}
-              className="px-3 py-1.5 text-sm rounded-md text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
-            >
-              Clear All Data
-            </button>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-red-400">
-                Type <span className="font-mono font-semibold">DELETE</span> to confirm:
-              </p>
-              <input
-                type="text"
-                value={clearAllText}
-                onChange={(e) => setClearAllText(e.target.value)}
-                className="w-48 px-3 py-1.5 text-sm rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-red-500"
-                placeholder="DELETE"
-                autoFocus
-              />
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={async () => {
-                    await api.clearAllData()
-                    setClearAllConfirm(false)
-                    setClearAllText('')
-                    showSuccess('All data cleared')
-                  }}
-                  disabled={clearAllText !== 'DELETE'}
-                  className="px-3 py-1.5 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
-                >
-                  Confirm
-                </button>
-                <button
-                  onClick={() => { setClearAllConfirm(false); setClearAllText('') }}
-                  className="px-3 py-1.5 text-sm rounded-md bg-[var(--secondary)] hover:bg-[var(--secondary)]/80 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
+          <button
+            onClick={() => setClearAllConfirm(true)}
+            className="px-3 py-1.5 text-sm rounded-md text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
+          >
+            Clear All Data
+          </button>
         </div>
+
+        <ConfirmModal
+          open={clearAllConfirm}
+          onClose={() => setClearAllConfirm(false)}
+          title="Clear All Data"
+          description="This permanently removes all libraries, comics, volumes, chapters, sources and settings. It cannot be undone."
+          confirmLabel="Clear All Data"
+          busyLabel="Clearing..."
+          requireText="DELETE"
+          onConfirm={async () => {
+            await api.clearAllData()
+            setClearAllConfirm(false)
+            showSuccess('All data cleared')
+          }}
+        />
       </section>
     </div>
   )

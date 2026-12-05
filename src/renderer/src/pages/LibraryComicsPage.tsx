@@ -184,7 +184,17 @@ export default function LibraryComicsPage(): React.JSX.Element {
           <p className="text-sm text-[var(--muted-foreground)] mb-3">{library.description}</p>
         )}
         {library && (
-          <p className="text-sm text-[var(--muted-foreground)] mb-4">{library.comic_count} comic{library.comic_count !== 1 ? 's' : ''}</p>
+          <div className="flex items-center gap-3 mb-4">
+            <button
+              onClick={handleRandom}
+              title="Open a random comic from this library"
+              className="flex items-center gap-1.5 px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
+            >
+              <ShuffleIcon />
+              Random
+            </button>
+            <p className="text-sm text-[var(--muted-foreground)]">{library.comic_count} comic{library.comic_count !== 1 ? 's' : ''}</p>
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2 mb-6">
@@ -211,13 +221,6 @@ export default function LibraryComicsPage(): React.JSX.Element {
           >
             <BookmarkIcon filled={bookmarksOnly} />
             Bookmarks
-          </button>
-          <button
-            onClick={handleRandom}
-            className="flex items-center gap-1.5 px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
-          >
-            <ShuffleIcon />
-            Random
           </button>
           <button
             onClick={() => setTagsPanelOpen((o) => !o)}

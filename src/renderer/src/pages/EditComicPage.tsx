@@ -5,6 +5,7 @@ import { openFile } from '../lib/openFile'
 import { showStatus } from '../components/StatusToast'
 import type { ComicWithVolumes } from '../types'
 import PageMessage from '../components/PageMessage'
+import ConfirmModal from '../components/ConfirmModal'
 
 export default function EditComicPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -15,7 +16,6 @@ export default function EditComicPage(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [deleting, setDeleting] = useState(false)
 
   const loadComic = async (): Promise<void> => {
     const result = await api.getComic(comicId)
@@ -104,43 +104,26 @@ export default function EditComicPage(): React.JSX.Element {
             Permanently delete this comic and all its content (volumes, chapters, and extras).
             This action cannot be undone.
           </p>
-          {confirmingDelete ? (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-[var(--muted-foreground)]">Are you sure?</span>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={async () => {
-                  setDeleting(true)
-                  try {
-                    await api.deleteComic(comic.id)
-                    navigate(`/library/${comic.library_id}`)
-                  } finally {
-                    setDeleting(false)
-                  }
-                }}
-                className="px-3 py-1 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
-              >
-                {deleting ? 'Deleting...' : 'Confirm'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingDelete(false)}
-                className="px-3 py-1 text-sm rounded-md bg-[var(--secondary)] hover:bg-[var(--secondary)]/80 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
-            >
-              Delete Comic
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
+          >
+            Delete Comic
+          </button>
         </section>
+
+        <ConfirmModal
+          open={confirmingDelete}
+          onClose={() => setConfirmingDelete(false)}
+          title="Delete Comic"
+          description="This permanently deletes the comic and all its volumes, chapters and extras. It cannot be undone."
+          confirmLabel="Delete Comic"
+          onConfirm={async () => {
+            await api.deleteComic(comic.id)
+            navigate(`/library/${comic.library_id}`)
+          }}
+        />
       </div>
     </div>
   )

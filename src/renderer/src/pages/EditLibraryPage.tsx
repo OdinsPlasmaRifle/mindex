@@ -5,6 +5,7 @@ import { openFile } from '../lib/openFile'
 import { showError, showSuccess } from '../components/StatusToast'
 import type { LibraryWithCount, SourceWithStatus } from '../types'
 import PageMessage from '../components/PageMessage'
+import ConfirmModal from '../components/ConfirmModal'
 
 export default function EditLibraryPage(): React.JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -23,8 +24,6 @@ export default function EditLibraryPage(): React.JSX.Element {
   const [clearingSourceId, setClearingSourceId] = useState<number | null>(null)
   const [addingSource, setAddingSource] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [confirmDeleteText, setConfirmDeleteText] = useState('')
-  const [deleting, setDeleting] = useState(false)
 
   const loadSources = async (): Promise<void> => {
     const result = await api.checkLibrarySourcesExist(libraryId)
@@ -310,55 +309,27 @@ export default function EditLibraryPage(): React.JSX.Element {
             Permanently delete this library and all its content (comics, volumes, chapters, and sources).
             This action cannot be undone.
           </p>
-          {confirmingDelete ? (
-            <div className="space-y-3">
-              <p className="text-sm text-red-400">
-                Type <span className="font-mono font-semibold">DELETE</span> to confirm:
-              </p>
-              <input
-                type="text"
-                value={confirmDeleteText}
-                onChange={(e) => setConfirmDeleteText(e.target.value)}
-                className="w-48 px-3 py-1.5 text-sm rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-red-500"
-                placeholder="DELETE"
-                autoFocus
-              />
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={deleting || confirmDeleteText !== 'DELETE'}
-                  onClick={async () => {
-                    setDeleting(true)
-                    try {
-                      await api.deleteLibrary(libraryId)
-                      navigate('/')
-                    } finally {
-                      setDeleting(false)
-                    }
-                  }}
-                  className="px-3 py-1.5 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 transition-colors"
-                >
-                  {deleting ? 'Deleting...' : 'Confirm'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setConfirmingDelete(false); setConfirmDeleteText('') }}
-                  className="px-3 py-1.5 text-sm rounded-md bg-[var(--secondary)] hover:bg-[var(--secondary)]/80 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
-            >
-              Delete Library
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+            className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
+          >
+            Delete Library
+          </button>
         </section>
+
+        <ConfirmModal
+          open={confirmingDelete}
+          onClose={() => setConfirmingDelete(false)}
+          title="Delete Library"
+          description="This permanently deletes the library and all its comics, volumes, chapters and sources. It cannot be undone."
+          confirmLabel="Delete Library"
+          requireText="DELETE"
+          onConfirm={async () => {
+            await api.deleteLibrary(libraryId)
+            navigate('/')
+          }}
+        />
       </div>
     </div>
   )
