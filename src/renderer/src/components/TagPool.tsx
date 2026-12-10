@@ -2,7 +2,14 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { onHiddenContentVisibilityChanged, onTagsUpdated } from '../lib/ipcEvents'
-import type { TagLevel, TagResource, TagWithSource } from '../types'
+import type {
+  GroupRef,
+  TagGroupChoice,
+  TagLevel,
+  TagResource,
+  TagSummary,
+  TagWithSource
+} from '../types'
 import { useHiddenContent } from '../lib/useHiddenContent'
 import { CloseIcon, HiddenIcon, PlusIcon } from './icons'
 
@@ -21,6 +28,23 @@ async function fetchTags(level: TagLevel, entityId: number): Promise<TagWithSour
   return api.getChapterTags(entityId)
 }
 
+/**
+ * What the menu is doing.
+ * - `add`: pick or create a tag, then (unless `group` is already decided
+ *   because a group's own + was pressed) pick the group to file it under.
+ * - `move`: pick a new group for a tag that is already attached.
+ */
+type Menu =
+  | { kind: 'add'; anchor: HTMLElement; group?: GroupRef }
+  | { kind: 'move'; anchor: HTMLElement; tag: TagWithSource }
+
+/** The tag chosen in the first step of adding, waiting for its group. */
+type Chosen = { id: number; name: string } | { id: null; name: string; hidden: boolean }
+
+const MENU_WIDTH = 256 // matches w-64
+const MENU_MARGIN = 8
+
+/** The tags of a comic, volume or chapter, shown under their groups, and the menus that edit them. */
 export default function TagPool({
   level,
   entityId,
@@ -30,13 +54,15 @@ export default function TagPool({
   libraryIsHidden = false
 }: TagPoolProps): React.JSX.Element {
   const [tags, setTags] = useState<TagWithSource[]>([])
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const [chosen, setChosen] = useState<Chosen | null>(null)
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [results, setResults] = useState<Array<{ id: number; name: string; is_hidden: number }>>([])
+  const [results, setResults] = useState<TagSummary[]>([])
+  const [groups, setGroups] = useState<TagGroupChoice[]>([])
   const [createHidden, setCreateHidden] = useState(libraryIsHidden)
+  const [groupHidden, setGroupHidden] = useState(libraryIsHidden)
   const { enabled: hiddenEnabled, visible: hiddenVisible } = useHiddenContent()
-  const pickerRef = useRef<HTMLDivElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
   // The menu is portalled to <body> so surrounding cards with `overflow-hidden`
@@ -47,6 +73,10 @@ export default function TagPool({
     bottom?: number
     maxHeight: number
   } | null>(null)
+
+  // Which step the menu is on: choosing a group, or (only when adding) a tag.
+  const choosingGroup = menu?.kind === 'move' || chosen !== null
+  const groupFor = menu?.kind === 'move' ? menu.tag : chosen
 
   const load = useCallback(async () => {
     const t = await fetchTags(level, entityId)
@@ -67,8 +97,10 @@ export default function TagPool({
     return () => clearTimeout(timer)
   }, [query])
 
+  // Tag search, for the first step of adding.
+  const searching = menu?.kind === 'add' && !choosingGroup
   useEffect(() => {
-    if (!pickerOpen) return
+    if (!searching) return
     let cancelled = false
     api.listTags(resource, debouncedQuery, 20, hiddenVisible).then((r) => {
       if (!cancelled) setResults(r)
@@ -76,17 +108,35 @@ export default function TagPool({
     return () => {
       cancelled = true
     }
-  }, [pickerOpen, debouncedQuery, resource, hiddenVisible])
+  }, [searching, debouncedQuery, resource, hiddenVisible])
+
+  // The groups to offer, with the ones this tag has been in before first.
+  const groupTagId = groupFor ? groupFor.id : undefined
+  useEffect(() => {
+    if (!choosingGroup) return
+    let cancelled = false
+    api.listTagGroups(resource, groupTagId ?? null).then((g) => {
+      if (!cancelled) setGroups(g)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [choosingGroup, groupTagId, resource])
+
+  const closeMenu = useCallback(() => {
+    setMenu(null)
+    setChosen(null)
+  }, [])
 
   useEffect(() => {
-    if (!pickerOpen) return
+    if (!menu) return
     const onMouseDown = (e: MouseEvent): void => {
       const target = e.target as Node
-      if (pickerRef.current?.contains(target) || menuRef.current?.contains(target)) return
-      setPickerOpen(false)
+      if (menu.anchor.contains(target) || menuRef.current?.contains(target)) return
+      closeMenu()
     }
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setPickerOpen(false)
+      if (e.key === 'Escape') closeMenu()
     }
     document.addEventListener('mousedown', onMouseDown)
     document.addEventListener('keydown', onKey)
@@ -94,20 +144,15 @@ export default function TagPool({
       document.removeEventListener('mousedown', onMouseDown)
       document.removeEventListener('keydown', onKey)
     }
-  }, [pickerOpen])
-
-  const MENU_WIDTH = 256 // matches w-64
-  const MENU_MARGIN = 8
+  }, [menu, closeMenu])
 
   useLayoutEffect(() => {
-    if (!pickerOpen) {
+    if (!menu) {
       setMenuPos(null)
       return
     }
     const reposition = (): void => {
-      const anchor = pickerRef.current
-      if (!anchor) return
-      const rect = anchor.getBoundingClientRect()
+      const rect = menu.anchor.getBoundingClientRect()
       const vw = window.innerWidth
       const vh = window.innerHeight
       const spaceBelow = vh - rect.bottom - MENU_MARGIN
@@ -131,130 +176,292 @@ export default function TagPool({
       window.removeEventListener('resize', reposition)
       window.removeEventListener('scroll', reposition, true)
     }
-  }, [pickerOpen])
+  }, [menu])
 
+  // Each step starts with an empty, focused field.
   useEffect(() => {
-    if (pickerOpen) {
-      setQuery('')
-      setDebouncedQuery('')
-      setCreateHidden(libraryIsHidden)
-      setTimeout(() => inputRef.current?.focus(), 0)
-    }
-  }, [pickerOpen, libraryIsHidden])
+    if (!menu) return
+    setQuery('')
+    setDebouncedQuery('')
+    if (!choosingGroup) setCreateHidden(libraryIsHidden)
+    // New things follow the library: hidden by default in a hidden one.
+    setGroupHidden(libraryIsHidden)
+    setTimeout(() => inputRef.current?.focus(), 0)
+  }, [menu, choosingGroup, libraryIsHidden])
 
-  const directIds = new Set(tags.filter((t) => t.direct === 1).map((t) => t.id))
+  const openMenu = (next: Menu): void => {
+    setChosen(null)
+    // Pressing the button that opened the menu closes it again.
+    setMenu((prev) => (prev && prev.anchor === next.anchor ? null : next))
+  }
+
   const trimmed = query.trim()
-  const filteredResults = results.filter((r) => !directIds.has(r.id))
-  const exactMatch = filteredResults.some((r) => r.name.toLowerCase() === trimmed.toLowerCase())
-  const showCreate = trimmed.length > 0 && !exactMatch
+  const lower = trimmed.toLowerCase()
 
-  const compact = size === 'compact'
-  const chipBase = compact
-    ? 'inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full border'
-    : 'inline-flex items-center gap-1.5 text-sm px-2 py-0.5 rounded-full border'
+  // --- Step one: the tag ------------------------------------------------------
 
-  const handleDetach = async (tagId: number): Promise<void> => {
-    await api.detachTag(level, entityId, tagId)
+  // When the group is already decided, tags already in it are not offered again.
+  const presetGroup = menu?.kind === 'add' ? menu.group : undefined
+  const taken =
+    typeof presetGroup === 'number' || presetGroup === null
+      ? new Set(
+          tags.filter((t) => t.direct === 1 && t.group_id === presetGroup).map((t) => t.id)
+        )
+      : new Set<number>()
+  const tagResults = results.filter((r) => !taken.has(r.id))
+  const tagExists = results.some((r) => r.name.toLowerCase() === lower)
+  const showCreateTag = trimmed.length > 0 && !tagExists
+
+  const attach = async (tag: Chosen, group: GroupRef): Promise<void> => {
+    const tagId =
+      tag.id ?? (await api.createTag(tag.name, resource, hiddenEnabled && tag.hidden)).id
+    await api.attachTag(level, entityId, tagId, group)
+    closeMenu()
   }
 
-  const handleAttach = async (tagId: number): Promise<void> => {
-    await api.attachTag(level, entityId, tagId)
-    setPickerOpen(false)
+  const chooseTag = (tag: Chosen): void => {
+    if (presetGroup !== undefined) void attach(tag, presetGroup)
+    else setChosen(tag)
   }
 
-  const handleCreate = async (): Promise<void> => {
-    if (!trimmed) return
-    const created = await api.createTag(trimmed, resource, hiddenEnabled && createHidden)
-    await api.attachTag(level, entityId, created.id)
-    setPickerOpen(false)
+  const newTag = (): Chosen => ({ id: null, name: trimmed, hidden: createHidden })
+
+  // --- Step two: the group ----------------------------------------------------
+
+  // Moving a tag: the group it is already in is not a destination.
+  const movingFrom = menu?.kind === 'move' ? menu.tag.group_id : undefined
+  const groupResults = groups.filter(
+    (g) => g.id !== movingFrom && g.name.toLowerCase().includes(lower)
+  )
+  const groupExists = groups.some((g) => g.name.toLowerCase() === lower)
+  const showNoGroup = trimmed.length === 0 && movingFrom !== null
+  const showCreateGroup = trimmed.length > 0 && !groupExists
+  const newGroup = (): GroupRef => ({ name: trimmed, hidden: hiddenEnabled && groupHidden })
+
+  const chooseGroup = async (group: GroupRef): Promise<void> => {
+    if (menu?.kind === 'move') {
+      await api.moveTag(level, entityId, menu.tag.id, menu.tag.group_id, group)
+      closeMenu()
+    } else if (chosen) {
+      await attach(chosen, group)
+    }
   }
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key !== 'Enter') return
-    const onlyResult = filteredResults.length === 1 && !showCreate
-    const onlyCreate = filteredResults.length === 0 && showCreate
-    if (onlyResult) {
-      e.preventDefault()
-      handleAttach(filteredResults[0].id)
-    } else if (onlyCreate) {
-      e.preventDefault()
-      handleCreate()
+    e.preventDefault()
+    if (choosingGroup) {
+      // Enter takes the obvious choice: no group for an empty field, otherwise
+      // the one match, or a new group with the name typed.
+      if (trimmed.length === 0) {
+        if (showNoGroup) void chooseGroup(null)
+      } else if (groupResults.length === 1 && !showCreateGroup) void chooseGroup(groupResults[0].id)
+      else if (groupResults.length === 0 && showCreateGroup) void chooseGroup(newGroup())
+    } else if (tagResults.length === 1 && !showCreateTag) {
+      chooseTag(tagResults[0])
+    } else if (tagResults.length === 0 && showCreateTag) {
+      chooseTag(newTag())
     }
   }
 
-  return (
-    <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
-      {tags.map((tag) => {
-        const isHidden = tag.is_hidden === 1
-        const label = (
-          <>
-            {isHidden && <HiddenIcon className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />}
-            <span>{tag.name}</span>
-            {tag.count > 1 && <span className="text-[var(--muted-foreground)]">({tag.count})</span>}
-          </>
-        )
-        return tag.direct === 1 ? (
-          <span
-            key={tag.id}
-            className={`${chipBase} border-[var(--border)] text-[var(--foreground)]`}
-            title={isHidden ? 'Hidden tag' : undefined}
-          >
-            {label}
-            <button
-              type="button"
-              onClick={() => handleDetach(tag.id)}
-              className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors leading-none"
-              aria-label={`Remove tag ${tag.name}`}
-            >
-              <CloseIcon className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-            </button>
-          </span>
-        ) : (
-          <span
-            key={tag.id}
-            className={`${chipBase} border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]`}
-            title={isHidden ? 'Hidden tag · inherited from a lower level' : 'Inherited from a lower level'}
-          >
-            {label}
-          </span>
-        )
-      })}
+  // --- The attached tags, under their groups ----------------------------------
 
-      <div className="relative" ref={pickerRef}>
+  const compact = size === 'compact'
+  const iconSize = compact ? 'w-3 h-3' : 'w-3.5 h-3.5'
+  const chipBase = compact
+    ? 'inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full border'
+    : 'inline-flex items-center gap-1.5 text-sm px-2 py-0.5 rounded-full border'
+  const groupLabel = 'text-xs uppercase tracking-wider text-[var(--muted-foreground)]'
+  const addButton = `${chipBase} border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer`
+
+  // A comic has room for a row to each group. Volumes and chapters sit in
+  // lists, so there each tag carries its group inside its own pill instead.
+  const rows = level === 'comic'
+
+  const ungrouped = tags.filter((t) => t.group_id === null)
+  // The server sorts by group name, so a group's tags arrive together.
+  const grouped: Array<{ id: number; name: string; hidden: boolean; tags: TagWithSource[] }> = []
+  for (const tag of tags) {
+    if (tag.group_id === null) continue
+    const last = grouped[grouped.length - 1]
+    if (last?.id === tag.group_id) last.tags.push(tag)
+    else
+      grouped.push({
+        id: tag.group_id,
+        name: tag.group_name ?? '',
+        hidden: tag.group_is_hidden === 1,
+        tags: [tag]
+      })
+  }
+
+  const chip = (tag: TagWithSource): React.JSX.Element => {
+    const isHidden = tag.is_hidden === 1
+    const label = (
+      <>
+        {isHidden && <HiddenIcon className={iconSize} />}
+        <span>{tag.name}</span>
+        {tag.count > 1 && <span className="text-[var(--muted-foreground)]">({tag.count})</span>}
+      </>
+    )
+    const key = `${tag.id}:${tag.group_id ?? 0}`
+    const direct = tag.direct === 1
+    const tone = direct
+      ? 'border-[var(--border)] text-[var(--foreground)]'
+      : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]'
+    const inherited = isHidden ? 'Hidden tag · inherited from a lower level' : 'Inherited from a lower level'
+    const body = direct ? (
+      <>
         <button
           type="button"
-          onClick={() => setPickerOpen((o) => !o)}
-          className={`${chipBase} border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer`}
-          aria-label="Add tag"
+          onClick={(e) => openMenu({ kind: 'move', anchor: e.currentTarget, tag })}
+          className="inline-flex items-center gap-1 cursor-pointer hover:opacity-70 transition-opacity"
+          title={`${isHidden ? 'Hidden tag · ' : ''}Move to another group`}
         >
-          <PlusIcon className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-          {!compact && <span>Tag</span>}
+          {label}
         </button>
+        <button
+          type="button"
+          onClick={() => api.detachTag(level, entityId, tag.id, tag.group_id)}
+          className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors leading-none"
+          aria-label={`Remove tag ${tag.name}`}
+        >
+          <CloseIcon className={iconSize} />
+        </button>
+      </>
+    ) : (
+      label
+    )
 
-        {pickerOpen &&
-          menuPos &&
-          createPortal(
-            <div
-              ref={menuRef}
-              className="fixed z-50 w-64 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg overflow-hidden flex flex-col"
-              style={{
-                left: menuPos.left,
-                top: menuPos.top,
-                bottom: menuPos.bottom,
-                maxHeight: menuPos.maxHeight
-              }}
-            >
+    // In a row under its group's heading, or in no group: a plain pill.
+    if (rows || tag.group_id === null) {
+      return (
+        <span key={key} className={`${chipBase} ${tone}`} title={direct ? undefined : inherited}>
+          {body}
+        </span>
+      )
+    }
+
+    // Otherwise the pill is split in two: the group, a dividing line, the tag.
+    const pad = compact ? 'px-1.5 py-0.5' : 'px-2 py-0.5'
+    return (
+      <span
+        key={key}
+        className={`inline-flex items-stretch rounded-full border overflow-hidden ${compact ? 'text-xs' : 'text-sm'} ${tone}`}
+        title={direct ? undefined : inherited}
+      >
+        <span
+          className={`inline-flex items-center gap-1 ${pad} border-r border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)]`}
+          title={tag.group_is_hidden === 1 ? 'Hidden group' : undefined}
+        >
+          {tag.group_is_hidden === 1 && <HiddenIcon className={iconSize} />}
+          {tag.group_name}
+        </span>
+        <span className={`inline-flex items-center ${compact ? 'gap-1' : 'gap-1.5'} ${pad}`}>{body}</span>
+      </span>
+    )
+  }
+
+  const addTagButton = (
+    <button
+      type="button"
+      onClick={(e) => openMenu({ kind: 'add', anchor: e.currentTarget })}
+      className={addButton}
+      aria-label="Add tag"
+    >
+      <PlusIcon className={iconSize} />
+      {!compact && <span>Tag</span>}
+    </button>
+  )
+
+  const addToGroupButton = (group: { id: number; name: string }): React.JSX.Element => (
+    <button
+      type="button"
+      onClick={(e) => openMenu({ kind: 'add', anchor: e.currentTarget, group: group.id })}
+      className={addButton}
+      aria-label={`Add tag to ${group.name}`}
+      title={`Add a tag to ${group.name}`}
+    >
+      <PlusIcon className={iconSize} />
+    </button>
+  )
+
+  const row = 'flex flex-wrap items-center gap-1.5'
+
+  return (
+    <>
+      {!rows || grouped.length === 0 ? (
+        // One wrapping line. Tags in no group come first.
+        <div className={`${row} ${className}`}>
+          {tags.map(chip)}
+          {addTagButton}
+        </div>
+      ) : (
+        // A row to each group, then the tags that are in none.
+        <div className={`flex flex-col gap-1.5 ${className}`}>
+          {grouped.map((group) => (
+            <div key={group.id} className={row}>
+              <span
+                className={`${groupLabel} min-w-20 inline-flex items-center gap-1`}
+                title={group.hidden ? 'Hidden group' : undefined}
+              >
+                {group.hidden && <HiddenIcon className="w-3 h-3" />}
+                {group.name}
+              </span>
+              {group.tags.map(chip)}
+              {addToGroupButton(group)}
+            </div>
+          ))}
+          <div className={row}>
+            <span className={`${groupLabel} min-w-20`}>Other</span>
+            {ungrouped.map(chip)}
+            {addTagButton}
+          </div>
+        </div>
+      )}
+
+      {menu &&
+        menuPos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="fixed z-50 w-64 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg overflow-hidden flex flex-col"
+            style={{
+              left: menuPos.left,
+              top: menuPos.top,
+              bottom: menuPos.bottom,
+              maxHeight: menuPos.maxHeight
+            }}
+          >
             <div className="p-2 border-b border-[var(--border)] shrink-0">
+              {choosingGroup && groupFor && (
+                <div className="mb-1.5 text-xs text-[var(--muted-foreground)]">
+                  {menu.kind === 'move' ? 'Move' : 'Add'}{' '}
+                  <span className="text-[var(--foreground)]">{groupFor.name}</span>{' '}
+                  {menu.kind === 'move' ? 'to' : 'under'}
+                </div>
+              )}
               <input
                 ref={inputRef}
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleInputKeyDown}
-                placeholder="Search or create..."
+                placeholder={choosingGroup ? 'Group, or new group...' : 'Search or create...'}
                 className="w-full text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
               />
-              {showCreate && hiddenEnabled && (
+              {choosingGroup && showCreateGroup && hiddenEnabled && (
+                <label className="mt-2 flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={groupHidden}
+                    onChange={(e) => setGroupHidden(e.target.checked)}
+                    className="cursor-pointer"
+                  />
+                  <HiddenIcon className="w-3 h-3" />
+                  <span>Hidden group</span>
+                </label>
+              )}
+              {!choosingGroup && showCreateTag && hiddenEnabled && (
                 <label className="mt-2 flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer">
                   <input
                     type="checkbox"
@@ -267,37 +474,85 @@ export default function TagPool({
                 </label>
               )}
             </div>
-            <div className="flex-1 min-h-0 max-h-48 overflow-y-auto">
-              {filteredResults.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => handleAttach(r.id)}
-                  className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors flex items-center gap-1.5"
-                >
-                  {r.is_hidden === 1 && <HiddenIcon className="w-3 h-3 text-[var(--muted-foreground)]" />}
-                  <span>{r.name}</span>
-                </button>
-              ))}
-              {filteredResults.length === 0 && !showCreate && (
-                <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">No tags found</div>
-              )}
-              {showCreate && (
-                <button
-                  type="button"
-                  onClick={handleCreate}
-                  className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors border-t border-[var(--border)] flex items-center gap-1.5"
-                >
-                  <PlusIcon className="w-3.5 h-3.5" />
-                  {createHidden && <HiddenIcon className="w-3 h-3" />}
-                  Create &ldquo;{trimmed}&rdquo;
-                </button>
-              )}
-            </div>
-            </div>,
-            document.body
-          )}
-      </div>
-    </div>
+
+            {choosingGroup ? (
+              <div className="flex-1 min-h-0 max-h-48 overflow-y-auto">
+                {showNoGroup && (
+                  <button
+                    type="button"
+                    onClick={() => chooseGroup(null)}
+                    className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors text-[var(--muted-foreground)]"
+                  >
+                    No group
+                  </button>
+                )}
+                {groupResults.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => chooseGroup(g.id)}
+                    className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors flex items-center justify-between gap-2"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      {g.hidden && <HiddenIcon className="w-3 h-3 text-[var(--muted-foreground)]" />}
+                      {g.name}
+                    </span>
+                    {g.used && (
+                      <span className="text-[11px] text-[var(--muted-foreground)]">used before</span>
+                    )}
+                  </button>
+                ))}
+                {groupResults.length === 0 && !showNoGroup && !showCreateGroup && (
+                  <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                    No other groups yet. Type a name to make one.
+                  </div>
+                )}
+                {showCreateGroup && (
+                  <button
+                    type="button"
+                    onClick={() => chooseGroup(newGroup())}
+                    className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors border-t border-[var(--border)] flex items-center gap-1.5"
+                  >
+                    <PlusIcon className="w-3.5 h-3.5" />
+                    {hiddenEnabled && groupHidden && <HiddenIcon className="w-3 h-3" />}
+                    New group &ldquo;{trimmed}&rdquo;
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 max-h-48 overflow-y-auto">
+                {tagResults.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => chooseTag(r)}
+                    className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors flex items-center gap-1.5"
+                  >
+                    {r.is_hidden === 1 && (
+                      <HiddenIcon className="w-3 h-3 text-[var(--muted-foreground)]" />
+                    )}
+                    <span>{r.name}</span>
+                  </button>
+                ))}
+                {tagResults.length === 0 && !showCreateTag && (
+                  <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">No tags found</div>
+                )}
+                {showCreateTag && (
+                  <button
+                    type="button"
+                    onClick={() => chooseTag(newTag())}
+                    className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors border-t border-[var(--border)] flex items-center gap-1.5"
+                  >
+                    <PlusIcon className="w-3.5 h-3.5" />
+                    {createHidden && <HiddenIcon className="w-3 h-3" />}
+                    Create &ldquo;{trimmed}&rdquo;
+                  </button>
+                )}
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
+    </>
   )
 }

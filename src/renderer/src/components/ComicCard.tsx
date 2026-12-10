@@ -70,7 +70,7 @@ export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, s
             aria-label={comic.bookmark === 1 ? 'Remove bookmark' : 'Add bookmark'}
             className={`w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors${sourceMissing ? ' pointer-events-none opacity-50' : ''}`}
           >
-            <BookmarkIcon filled={comic.bookmark === 1} fillColor="#38bdf8" stroke="white" />
+            <BookmarkIcon filled={comic.bookmark === 1} fillColor="white" stroke="white" />
           </button>
           <button
             onClick={handleToggleFavorite}
@@ -78,7 +78,7 @@ export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, s
             aria-label={comic.favorite === 1 ? 'Remove from favourites' : 'Add to favourites'}
             className={`w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors${sourceMissing ? ' pointer-events-none opacity-50' : ''}`}
           >
-            <HeartIcon filled={comic.favorite === 1} fillColor="#f43f5e" stroke="white" />
+            <HeartIcon filled={comic.favorite === 1} fillColor="white" stroke="white" />
           </button>
         </div>
       </div>

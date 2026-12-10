@@ -1,4 +1,5 @@
 import { getDb } from './db'
+import { concealedGroups } from './tags'
 import { resolveSourcePath } from './scan'
 
 // Comic, volume and chapter queries. Rows are stored with paths relative to their
@@ -9,11 +10,14 @@ import { resolveSourcePath } from './scan'
  * True when a tag is attached to a comic at any level (comic, volume or
  * chapter). Takes the tag id three times, once per EXISTS clause.
  */
-const TAG_VISIBLE_SQL = `(
-  EXISTS (SELECT 1 FROM comic_tag ct WHERE ct.comic_id = c.id AND ct.tag_id = ?)
-  OR EXISTS (SELECT 1 FROM volume v JOIN volume_tag vt ON vt.volume_id = v.id WHERE v.comic_id = c.id AND vt.tag_id = ?)
-  OR EXISTS (SELECT 1 FROM volume v JOIN chapter ch ON ch.volume_id = v.id JOIN chapter_tag cht ON cht.chapter_id = ch.id WHERE v.comic_id = c.id AND cht.tag_id = ?)
+function tagVisibleSql(): string {
+  // A tag filed under a concealed hidden group does not count as attached.
+  return `(
+  EXISTS (SELECT 1 FROM comic_tag ct WHERE ct.comic_id = c.id AND ct.tag_id = ?${concealedGroups('ct')})
+  OR EXISTS (SELECT 1 FROM volume v JOIN volume_tag vt ON vt.volume_id = v.id WHERE v.comic_id = c.id AND vt.tag_id = ?${concealedGroups('vt')})
+  OR EXISTS (SELECT 1 FROM volume v JOIN chapter ch ON ch.volume_id = v.id JOIN chapter_tag cht ON cht.chapter_id = ch.id WHERE v.comic_id = c.id AND cht.tag_id = ?${concealedGroups('cht')})
 )`
+}
 
 /**
  * True when a bookmark is set anywhere under a comic. A bookmark marks a stop
@@ -136,12 +140,12 @@ export function getComics(opts: GetComicsOptions): {
   if (bookmarksOnly) conditions.push(BOOKMARK_VISIBLE_SQL)
 
   for (const tagId of opts.includedTagIds) {
-    conditions.push(TAG_VISIBLE_SQL)
+    conditions.push(tagVisibleSql())
     params.push(tagId, tagId, tagId)
   }
 
   for (const tagId of opts.excludedTagIds) {
-    conditions.push(`NOT ${TAG_VISIBLE_SQL}`)
+    conditions.push(`NOT ${tagVisibleSql()}`)
     params.push(tagId, tagId, tagId)
   }
 

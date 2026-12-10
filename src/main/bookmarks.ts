@@ -30,6 +30,7 @@ export interface FileBookmark {
 export interface ResolvedFile {
   comicId: number
   comicName: string
+  comicAuthor: string
   volumeId: number
   volumeNumber: number
   /** Null when the file is a whole-volume archive rather than a chapter. */
@@ -40,6 +41,7 @@ export interface ResolvedFile {
 interface ResolvedRow {
   comic_id: number
   comic_name: string
+  comic_author: string
   volume_id: number
   volume_number: number
   chapter_id: number | null
@@ -60,7 +62,7 @@ export function resolveFile(file: string): ResolvedFile | null {
     const row =
       (db
         .prepare(
-          `SELECT c.id comic_id, c.name comic_name, v.id volume_id, v.number volume_number,
+          `SELECT c.id comic_id, c.name comic_name, c.author comic_author, v.id volume_id, v.number volume_number,
                   ch.id chapter_id, ch.number chapter_number, ch.increment chapter_increment,
                   ch.type chapter_type, l.is_hidden
            FROM chapter ch
@@ -72,7 +74,7 @@ export function resolveFile(file: string): ResolvedFile | null {
         .get(source.id, rel) as ResolvedRow | undefined) ??
       (db
         .prepare(
-          `SELECT c.id comic_id, c.name comic_name, v.id volume_id, v.number volume_number,
+          `SELECT c.id comic_id, c.name comic_name, c.author comic_author, v.id volume_id, v.number volume_number,
                   NULL chapter_id, NULL chapter_number, NULL chapter_increment,
                   NULL chapter_type, l.is_hidden
            FROM volume v
@@ -85,6 +87,7 @@ export function resolveFile(file: string): ResolvedFile | null {
     return {
       comicId: row.comic_id,
       comicName: row.comic_name,
+      comicAuthor: row.comic_author,
       volumeId: row.volume_id,
       volumeNumber: row.volume_number,
       chapter:

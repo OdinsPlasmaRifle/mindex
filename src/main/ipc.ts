@@ -52,6 +52,7 @@ import {
   type ReaderConfig
 } from './reader'
 import { refreshComic } from './scan'
+import { notifyClients } from './server'
 import { registerTagHandlers } from './tags'
 
 // IPC wiring only. Each handler normalises its arguments and delegates to the
@@ -109,12 +110,24 @@ function registerComicHandlers(): void {
     return deleted
   })
 
-  ipcMain.handle('toggle-favorite', (_event, id: number) => toggleFlag('comic', 'favorite', id))
-  ipcMain.handle('toggle-volume-favorite', (_event, id: number) => toggleFlag('volume', 'favorite', id))
-  ipcMain.handle('toggle-chapter-favorite', (_event, id: number) => toggleFlag('chapter', 'favorite', id))
+  // Favourites are shown in the reader too, so it is told when one changes here.
+  const toggleFavorite = (table: 'comic' | 'volume' | 'chapter', id: number): boolean | null => {
+    const value = toggleFlag(table, 'favorite', id)
+    if (value !== null) notifyClients('favorites.changed')
+    return value
+  }
+  ipcMain.handle('toggle-favorite', (_event, id: number) => toggleFavorite('comic', id))
+  ipcMain.handle('toggle-volume-favorite', (_event, id: number) => toggleFavorite('volume', id))
+  ipcMain.handle('toggle-chapter-favorite', (_event, id: number) => toggleFavorite('chapter', id))
 
-  ipcMain.handle('toggle-bookmark', (_event, id: number) => toggleFlag('comic', 'bookmark', id))
-  ipcMain.handle('toggle-volume-bookmark', (_event, id: number) => toggleFlag('volume', 'bookmark', id))
+  // So are the bookmarks on a comic and a volume.
+  const toggleBookmark = (table: 'comic' | 'volume', id: number): boolean | null => {
+    const value = toggleFlag(table, 'bookmark', id)
+    if (value !== null) notifyClients('bookmarks.changed')
+    return value
+  }
+  ipcMain.handle('toggle-bookmark', (_event, id: number) => toggleBookmark('comic', id))
+  ipcMain.handle('toggle-volume-bookmark', (_event, id: number) => toggleBookmark('volume', id))
   // Chapter bookmarks are visible to the reader, so they go through the module that announces changes.
   ipcMain.handle('toggle-chapter-bookmark', (_event, id: number) => toggleChapterBookmark(id))
   ipcMain.handle('remove-page-bookmark', (_event, file: string, page: number) =>

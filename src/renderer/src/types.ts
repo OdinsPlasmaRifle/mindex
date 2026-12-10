@@ -90,6 +90,29 @@ export interface Tag {
 /** A tag plus how many comics reference it at any level (comic/volume/chapter). */
 export interface TagWithCount extends Tag {
   comic_count: number
+  /** Names of the groups this tag has been filed under, anywhere. */
+  groups: string[]
+}
+
+/**
+ * A group named by id, by name (made if it does not exist yet), or none. The
+ * object form also says whether a group made by this should be hidden.
+ */
+export type GroupRef = number | string | { name: string; hidden: boolean } | null
+
+/** A group offered when filing a tag. `used`: this tag has been in it before. */
+export interface TagGroupChoice {
+  id: number
+  name: string
+  used: boolean
+  hidden: boolean
+}
+
+export interface TagGroupWithCount {
+  id: number
+  name: string
+  is_hidden: number
+  tag_count: number
 }
 
 export interface TagSummary {
@@ -98,10 +121,16 @@ export interface TagSummary {
   is_hidden: number
 }
 
+/** A tag as it sits on one item: one of these per tag and group. */
 export interface TagWithSource {
   id: number
   name: string
   is_hidden: number
+  /** The group it is filed under here; null when it is in none. */
+  group_id: number | null
+  group_name: string | null
+  /** 1 when that group is a hidden one. */
+  group_is_hidden: number
   direct: 0 | 1
   count: number
 }

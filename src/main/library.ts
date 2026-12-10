@@ -14,6 +14,7 @@ export function clearAllData(): void {
   db.exec('DELETE FROM volume_tag')
   db.exec('DELETE FROM comic_tag')
   db.exec('DELETE FROM tag')
+  db.exec('DELETE FROM tag_group')
   db.exec('DELETE FROM chapter')
   db.exec('DELETE FROM volume')
   db.exec('DELETE FROM comic')

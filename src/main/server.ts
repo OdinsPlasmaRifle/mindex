@@ -14,7 +14,9 @@ import { join } from 'path'
 // Discovery: mindex.json next to the socket says where the socket is and how
 // to start mindex, so a client can launch it in the background when needed.
 
-export const PROTOCOL_VERSION = 1
+// 2: details.list, favorites.set, bookmarks.flag, tag groups. Additions only,
+// so an older client still works; clients compare this to know what is there.
+export const PROTOCOL_VERSION = 2
 
 export type RemoteHandler = (params: Record<string, unknown>) => unknown | Promise<unknown>
 

@@ -4,7 +4,7 @@ import { join, relative } from 'path'
 
 let db: Database.Database
 
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 11
 
 const SCHEMA = `
   CREATE TABLE schema_version (
@@ -82,30 +82,62 @@ const SCHEMA = `
     UNIQUE(name, resource)
   );
 
+  -- A heading tags are filed under on a comic, volume or chapter ("language",
+  -- "type"). A tag does not belong to a group: each attachment says which
+  -- group, if any, the tag sits in there. So the same tag can be in several
+  -- groups on one comic, and in different groups on different comics.
+  CREATE TABLE tag_group (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE,
+    resource TEXT NOT NULL CHECK(resource IN ('comics')),
+    -- A hidden group, and everything filed under it, is only shown while
+    -- hidden content is revealed, whether or not its tags are hidden too.
+    is_hidden INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(name, resource)
+  );
+
   CREATE TABLE comic_tag (
     comic_id INTEGER NOT NULL REFERENCES comic(id) ON DELETE CASCADE,
     tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (comic_id, tag_id)
+    group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE volume_tag (
     volume_id INTEGER NOT NULL REFERENCES volume(id) ON DELETE CASCADE,
     tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (volume_id, tag_id)
+    group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
   CREATE TABLE chapter_tag (
     chapter_id INTEGER NOT NULL REFERENCES chapter(id) ON DELETE CASCADE,
     tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (chapter_id, tag_id)
+    group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- A NULL group_id is "not in a group". NULLs are distinct in a plain unique
+  -- index, so the index is on an expression: one of each tag per group, and
+  -- one outside any group.
+  CREATE UNIQUE INDEX idx_comic_tag_unique ON comic_tag(comic_id, tag_id, COALESCE(group_id, 0));
+  CREATE UNIQUE INDEX idx_volume_tag_unique ON volume_tag(volume_id, tag_id, COALESCE(group_id, 0));
+  CREATE UNIQUE INDEX idx_chapter_tag_unique ON chapter_tag(chapter_id, tag_id, COALESCE(group_id, 0));
   CREATE INDEX idx_comic_tag_tag ON comic_tag(tag_id, comic_id);
   CREATE INDEX idx_volume_tag_tag ON volume_tag(tag_id, volume_id);
   CREATE INDEX idx_chapter_tag_tag ON chapter_tag(tag_id, chapter_id);
+  CREATE INDEX idx_comic_tag_group ON comic_tag(group_id);
+  CREATE INDEX idx_volume_tag_group ON volume_tag(group_id);
+  CREATE INDEX idx_chapter_tag_group ON chapter_tag(group_id);
+
+  -- Every tag attachment, whatever it is attached to.
+  CREATE VIEW tag_attachment AS
+    SELECT 'comic' AS level, comic_id AS entity_id, tag_id, group_id FROM comic_tag
+    UNION ALL
+    SELECT 'volume', volume_id, tag_id, group_id FROM volume_tag
+    UNION ALL
+    SELECT 'chapter', chapter_id, tag_id, group_id FROM chapter_tag;
   CREATE INDEX idx_tag_resource_name ON tag(resource, name);
 
   -- Bookmarks on a specific page, made in the reader (minlay) through the local API.
@@ -245,6 +277,89 @@ function migrateV8toV9(): void {
   db.prepare('UPDATE schema_version SET version = 9').run()
 }
 
+function migrateV9toV10(): void {
+  // Tag groups. The link tables had (entity, tag) as their primary key, which
+  // cannot hold the same tag twice in different groups, so they are rebuilt.
+  // Existing attachments carry over with no group.
+  db.exec(`
+  -- A heading tags are filed under on a comic, volume or chapter ("language",
+  -- "type"). A tag does not belong to a group: each attachment says which
+  -- group, if any, the tag sits in there. So the same tag can be in several
+  -- groups on one comic, and in different groups on different comics.
+  CREATE TABLE tag_group (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE,
+    resource TEXT NOT NULL CHECK(resource IN ('comics')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(name, resource)
+  );
+
+    DROP INDEX IF EXISTS idx_comic_tag_tag;
+    ALTER TABLE comic_tag RENAME TO comic_tag_old;
+    CREATE TABLE comic_tag (
+      comic_id INTEGER NOT NULL REFERENCES comic(id) ON DELETE CASCADE,
+      tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+      group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO comic_tag (comic_id, tag_id, group_id, created_at)
+      SELECT comic_id, tag_id, NULL, created_at FROM comic_tag_old;
+    DROP TABLE comic_tag_old;
+
+    DROP INDEX IF EXISTS idx_volume_tag_tag;
+    ALTER TABLE volume_tag RENAME TO volume_tag_old;
+    CREATE TABLE volume_tag (
+      volume_id INTEGER NOT NULL REFERENCES volume(id) ON DELETE CASCADE,
+      tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+      group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO volume_tag (volume_id, tag_id, group_id, created_at)
+      SELECT volume_id, tag_id, NULL, created_at FROM volume_tag_old;
+    DROP TABLE volume_tag_old;
+
+    DROP INDEX IF EXISTS idx_chapter_tag_tag;
+    ALTER TABLE chapter_tag RENAME TO chapter_tag_old;
+    CREATE TABLE chapter_tag (
+      chapter_id INTEGER NOT NULL REFERENCES chapter(id) ON DELETE CASCADE,
+      tag_id INTEGER NOT NULL REFERENCES tag(id) ON DELETE CASCADE,
+      group_id INTEGER REFERENCES tag_group(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO chapter_tag (chapter_id, tag_id, group_id, created_at)
+      SELECT chapter_id, tag_id, NULL, created_at FROM chapter_tag_old;
+    DROP TABLE chapter_tag_old;
+
+    -- A NULL group_id is "not in a group". NULLs are distinct in a plain unique
+    -- index, so the index is on an expression: one of each tag per group, and
+    -- one outside any group.
+    CREATE UNIQUE INDEX idx_comic_tag_unique ON comic_tag(comic_id, tag_id, COALESCE(group_id, 0));
+    CREATE UNIQUE INDEX idx_volume_tag_unique ON volume_tag(volume_id, tag_id, COALESCE(group_id, 0));
+    CREATE UNIQUE INDEX idx_chapter_tag_unique ON chapter_tag(chapter_id, tag_id, COALESCE(group_id, 0));
+    CREATE INDEX idx_comic_tag_tag ON comic_tag(tag_id, comic_id);
+    CREATE INDEX idx_volume_tag_tag ON volume_tag(tag_id, volume_id);
+    CREATE INDEX idx_chapter_tag_tag ON chapter_tag(tag_id, chapter_id);
+    CREATE INDEX idx_comic_tag_group ON comic_tag(group_id);
+    CREATE INDEX idx_volume_tag_group ON volume_tag(group_id);
+    CREATE INDEX idx_chapter_tag_group ON chapter_tag(group_id);
+
+    -- Every tag attachment, whatever it is attached to.
+    CREATE VIEW tag_attachment AS
+      SELECT 'comic' AS level, comic_id AS entity_id, tag_id, group_id FROM comic_tag
+      UNION ALL
+      SELECT 'volume', volume_id, tag_id, group_id FROM volume_tag
+      UNION ALL
+      SELECT 'chapter', chapter_id, tag_id, group_id FROM chapter_tag;
+  `)
+  db.prepare('UPDATE schema_version SET version = 10').run()
+}
+
+function migrateV10toV11(): void {
+  // Groups can be hidden, like tags and libraries.
+  db.exec('ALTER TABLE tag_group ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0')
+  db.prepare('UPDATE schema_version SET version = 11').run()
+}
+
 function migrateV3toV4(): void {
   db.exec(`
     CREATE TABLE chapter_new (
@@ -315,6 +430,12 @@ export function initDb(): void {
         }
         if (versionRow.version < 9) {
           migrateV8toV9()
+        }
+        if (versionRow.version < 10) {
+          migrateV9toV10()
+        }
+        if (versionRow.version < 11) {
+          migrateV10toV11()
         }
       })
       migrate()

@@ -5,7 +5,10 @@ import type {
   LibraryWithCount,
   Source,
   SourceWithStatus,
+  GroupRef,
   Tag,
+  TagGroupChoice,
+  TagGroupWithCount,
   TagSummary,
   TagWithCount,
   TagWithSource,
@@ -80,8 +83,14 @@ declare global {
       getComicTags(comicId: number): Promise<TagWithSource[]>
       getVolumeTags(volumeId: number): Promise<TagWithSource[]>
       getChapterTags(chapterId: number): Promise<TagWithSource[]>
-      attachTag(level: TagLevel, entityId: number, tagId: number): Promise<void>
-      detachTag(level: TagLevel, entityId: number, tagId: number): Promise<void>
+      attachTag(level: TagLevel, entityId: number, tagId: number, group?: GroupRef): Promise<void>
+      detachTag(level: TagLevel, entityId: number, tagId: number, groupId?: number | null): Promise<void>
+      moveTag(level: TagLevel, entityId: number, tagId: number, fromGroupId: number | null, to: GroupRef): Promise<void>
+      listTagGroups(resource: TagResource, tagId?: number | null): Promise<TagGroupChoice[]>
+      getAllTagGroups(): Promise<TagGroupWithCount[]>
+      renameTagGroup(id: number, name: string): Promise<void>
+      setTagGroupHidden(id: number, hidden: boolean): Promise<void>
+      deleteTagGroup(id: number): Promise<void>
       getLibraryTags(libraryId: number): Promise<TagSummary[]>
       getAllTags(search?: string): Promise<TagWithCount[]>
       updateTag(id: number, opts: { name?: string; isHidden?: boolean }): Promise<boolean>

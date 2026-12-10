@@ -51,6 +51,25 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
 - **Favourite and bookmark are independent flags** on comic, volume and
   chapter. A bookmark anywhere under a comic makes the comic show in the
   "bookmarks only" filter (`BOOKMARK_VISIBLE_SQL` in `src/main/comics.ts`).
+- **Tag groups belong to the attachment, not the tag.** `tag_group` is a
+  heading ("language", "type"); `comic_tag`, `volume_tag` and `chapter_tag`
+  each carry a nullable `group_id`. So one tag can sit under several groups
+  on the same item, and under different groups on different comics. NULL is
+  "no group"; uniqueness is an expression index on `COALESCE(group_id, 0)`
+  because NULLs are distinct in a plain one. The `tag_attachment` view is
+  the three link tables as one. Groups are created by filing a tag under a
+  new name and pruned when nothing is left in them (`pruneGroups` in
+  `tags.ts`), so there is no "create group" action. Deleting a group in
+  Settings leaves its tags attached, ungrouped. Tag filters ignore groups.
+- **A group can be hidden** (`tag_group.is_hidden`), whatever its tags are.
+  While hidden content is concealed, anything filed under a hidden group is
+  treated as not attached at all: every query that reads attachments adds
+  `concealedGroups(alias)` from `tags.ts` (tags on an item, counts, the
+  library's filter list, the comic filter, the API). A new read path must
+  do the same. A concealed group cannot be reached by id or by guessing its
+  name (`checkGroup`); the API answers `Locked.`.
+- **Where groups show:** a comic gets a row per group. Volumes and chapters
+  sit in lists, so each tag there carries its group inside a split pill.
 - **Reading goes through a chosen reader** (`src/main/reader.ts`), stored as
   JSON under the `reader` settings key. Three kinds: `minlay`, `system` (OS
   handler), `custom` (any executable, given one file path). The renderer sends
@@ -102,8 +121,20 @@ database. Mindex is the only server.
   where the socket is and how to start mindex.
 - **Methods** (`src/main/remote.ts`): `hello`, `resolve`, `bookmarks.list`,
   `bookmarks.add`, `bookmarks.remove`, `tags.get`, `tags.search`, `tags.add`,
-  `tags.remove`, `unlock.request`. Notifications to clients:
-  `bookmarks.changed`, `tags.changed`, `visibility.changed`.
+  `tags.remove`, `tags.move`, `tags.groups`, `details.list`,
+  `favorites.set`, `bookmarks.flag`, `unlock.request`. Tags come back
+  with the group they are filed under; `tags.add` and `tags.move` take a
+  group by name (made if new), `tags.remove` and `tags.move` name the
+  attachment by tag id and group id. `tags.add` takes `hidden` and
+  `groupHidden` for a tag or group it creates; `tags.get` reports
+  `hiddenEnabled` and `libraryHidden` so a client can offer those choices. Notifications to clients:
+  `bookmarks.changed`, `tags.changed`, `favorites.changed`,
+  `visibility.changed`.
+- **The API only grows.** `PROTOCOL_VERSION` (`server.ts`, also in
+  `mindex.json` and the `hello` reply) goes up when something is added that
+  a client relies on; nothing is removed or changed in meaning, so an older
+  client keeps working. Minlay compares versions to tell the reader when
+  one side is out of date.
 - **Clients address things by absolute file path**, never by row id. The
   server maps a path to its comic, volume and chapter (`resolveFile` in
   `bookmarks.ts`) and re-checks access on every call.
@@ -114,7 +145,11 @@ database. Mindex is the only server.
   `unlock.request` brings up the normal PIN prompt in a mindex window; the
   PIN never crosses the API.
 - **A chapter's** pageless bookmark flag is exposed as a whole-file bookmark
-  (`page: null`). Volume and comic flags are not exposed: neither is a file.
+  (`page: null`). The comic's and volume's bookmark flags are not files, so
+  they are read with `details.list` (with the favourite flags and the names
+  to show) and set with `bookmarks.flag`, addressed by any file in them.
+  Toggling a favourite or one of these bookmarks in a window notifies API
+  clients too (`ipc.ts`).
 - **Page bookmarks** live in `page_bookmark`, keyed by absolute file path so
   they survive rescans. Queries join them with the
   `abs_path(source, relative)` SQL function registered in `initDb`.

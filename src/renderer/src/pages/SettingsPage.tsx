@@ -14,6 +14,14 @@ interface TagRow {
   resource: string
   is_hidden: number
   comic_count: number
+  groups: string[]
+}
+
+interface GroupRow {
+  id: number
+  name: string
+  is_hidden: number
+  tag_count: number
 }
 
 const TAG_PREVIEW_COUNT = 10
@@ -129,6 +137,15 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                     >
                       {tag.comic_count} {tag.comic_count === 1 ? 'comic' : 'comics'}
                     </span>
+                    {tag.groups.map((group) => (
+                      <span
+                        key={group}
+                        className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]"
+                        title={`Has been filed under the group "${group}"`}
+                      >
+                        {group}
+                      </span>
+                    ))}
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
@@ -221,6 +238,155 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
             </button>
           </div>
         )}
+      </div>
+    </section>
+  )
+}
+
+/** The tag groups in use: rename one, or remove it and leave its tags ungrouped. */
+function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.JSX.Element | null {
+  const [groups, setGroups] = useState<GroupRow[]>([])
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editName, setEditName] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null)
+
+  const load = useCallback(async () => {
+    setGroups(await api.getAllTagGroups())
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+  useEffect(() => onHiddenContentVisibilityChanged(() => load()), [load])
+  useEffect(() => onTagsUpdated(() => load()), [load])
+
+  const saveEdit = async (id: number): Promise<void> => {
+    const trimmed = editName.trim()
+    if (!trimmed) return
+    try {
+      await api.renameTagGroup(id, trimmed)
+      setEditingId(null)
+    } catch (err) {
+      // Electron prefixes the message with the name of the call that failed.
+      showError(err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'Could not rename the group.')
+    }
+  }
+
+  // Groups only exist while something is filed under them, so with none
+  // there is nothing to manage and nothing to explain.
+  if (groups.length === 0) return null
+
+  const small =
+    'px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors'
+
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold mb-1">Tag Groups</h2>
+      <p className="text-sm text-[var(--muted-foreground)] mb-3">
+        Headings that tags are filed under on a comic. A group is made when a tag is first added
+        to it, and goes away when nothing is left in it. A hidden group is only shown, with its
+        tags, while hidden content is revealed.
+      </p>
+
+      <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
+        <ul className="divide-y divide-[var(--border)]">
+          {groups.map((group) => {
+            const isEditing = editingId === group.id
+            return (
+              <li key={group.id} className="flex items-center gap-2 py-2">
+                <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') saveEdit(group.id)
+                        else if (e.key === 'Escape') setEditingId(null)
+                      }}
+                      autoFocus
+                      className="text-sm px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
+                    />
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-sm">
+                      {group.is_hidden === 1 && (
+                        <HiddenIcon className="w-3 h-3 text-[var(--muted-foreground)]" />
+                      )}
+                      {group.name}
+                    </span>
+                  )}
+                  <span className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">
+                    {group.tag_count} {group.tag_count === 1 ? 'tag' : 'tags'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {isEditing ? (
+                    <>
+                      <button type="button" onClick={() => saveEdit(group.id)} disabled={!editName.trim()} className={`${small} disabled:opacity-50`}>
+                        Save
+                      </button>
+                      <button type="button" onClick={() => setEditingId(null)} className={small}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : confirmDeleteId === group.id ? (
+                    <>
+                      <span className="text-xs text-[var(--muted-foreground)]">Its tags stay, ungrouped.</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.deleteTagGroup(group.id)
+                          setConfirmDeleteId(null)
+                        }}
+                        className="px-2 py-0.5 text-xs rounded bg-red-500 text-white hover:bg-red-600 transition-colors"
+                      >
+                        Confirm
+                      </button>
+                      <button type="button" onClick={() => setConfirmDeleteId(null)} className={small}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {hiddenEnabled && (
+                        <label
+                          className="flex items-center gap-1 text-xs text-[var(--muted-foreground)] cursor-pointer"
+                          title="A hidden group, and the tags filed under it, only show while hidden content is revealed"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={group.is_hidden === 1}
+                            onChange={() => api.setTagGroupHidden(group.id, group.is_hidden !== 1)}
+                            className="cursor-pointer"
+                          />
+                          Hidden
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(group.id)
+                          setEditName(group.name)
+                        }}
+                        className={small}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(group.id)}
+                        className="px-2 py-0.5 text-xs rounded text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </section>
   )
@@ -327,6 +493,7 @@ export default function SettingsPage(): React.JSX.Element {
       )}
 
       <TagManagementSection hiddenEnabled={hiddenEnabled} />
+      <TagGroupSection hiddenEnabled={hiddenEnabled} />
 
       <section className="mt-10">
         <h2 className="text-lg font-semibold mb-3">Data</h2>

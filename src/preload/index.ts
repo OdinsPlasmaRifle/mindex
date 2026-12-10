@@ -312,30 +312,57 @@ const api = {
 
   getComicTags: (
     comicId: number
-  ): Promise<Array<{ id: number; name: string; is_hidden: number; direct: 0 | 1; count: number }>> =>
+  ): Promise<Array<{ id: number; name: string; is_hidden: number; group_id: number | null; group_name: string | null; group_is_hidden: number; direct: 0 | 1; count: number }>> =>
     ipcRenderer.invoke('get-comic-tags', comicId),
 
   getVolumeTags: (
     volumeId: number
-  ): Promise<Array<{ id: number; name: string; is_hidden: number; direct: 0 | 1; count: number }>> =>
+  ): Promise<Array<{ id: number; name: string; is_hidden: number; group_id: number | null; group_name: string | null; group_is_hidden: number; direct: 0 | 1; count: number }>> =>
     ipcRenderer.invoke('get-volume-tags', volumeId),
 
   getChapterTags: (
     chapterId: number
-  ): Promise<Array<{ id: number; name: string; is_hidden: number; direct: 1; count: number }>> =>
+  ): Promise<Array<{ id: number; name: string; is_hidden: number; group_id: number | null; group_name: string | null; group_is_hidden: number; direct: 0 | 1; count: number }>> =>
     ipcRenderer.invoke('get-chapter-tags', chapterId),
 
   attachTag: (
     level: 'comic' | 'volume' | 'chapter',
     entityId: number,
-    tagId: number
-  ): Promise<void> => ipcRenderer.invoke('attach-tag', level, entityId, tagId),
+    tagId: number,
+    group: number | string | { name: string; hidden: boolean } | null = null
+  ): Promise<void> => ipcRenderer.invoke('attach-tag', level, entityId, tagId, group),
 
   detachTag: (
     level: 'comic' | 'volume' | 'chapter',
     entityId: number,
-    tagId: number
-  ): Promise<void> => ipcRenderer.invoke('detach-tag', level, entityId, tagId),
+    tagId: number,
+    groupId: number | null = null
+  ): Promise<void> => ipcRenderer.invoke('detach-tag', level, entityId, tagId, groupId),
+
+  moveTag: (
+    level: 'comic' | 'volume' | 'chapter',
+    entityId: number,
+    tagId: number,
+    fromGroupId: number | null,
+    to: number | string | { name: string; hidden: boolean } | null
+  ): Promise<void> => ipcRenderer.invoke('move-tag', level, entityId, tagId, fromGroupId, to),
+
+  listTagGroups: (
+    resource: string,
+    tagId: number | null = null
+  ): Promise<Array<{ id: number; name: string; used: boolean; hidden: boolean }>> =>
+    ipcRenderer.invoke('list-tag-groups', resource, tagId),
+
+  getAllTagGroups: (): Promise<Array<{ id: number; name: string; is_hidden: number; tag_count: number }>> =>
+    ipcRenderer.invoke('get-all-tag-groups'),
+
+  renameTagGroup: (id: number, name: string): Promise<void> =>
+    ipcRenderer.invoke('rename-tag-group', id, name),
+
+  setTagGroupHidden: (id: number, hidden: boolean): Promise<void> =>
+    ipcRenderer.invoke('set-tag-group-hidden', id, hidden),
+
+  deleteTagGroup: (id: number): Promise<void> => ipcRenderer.invoke('delete-tag-group', id),
 
   getLibraryTags: (libraryId: number): Promise<Array<{ id: number; name: string; is_hidden: number }>> =>
     ipcRenderer.invoke('get-library-tags', libraryId),
@@ -343,7 +370,7 @@ const api = {
   getAllTags: (
     search?: string
   ): Promise<
-    Array<{ id: number; name: string; resource: string; is_hidden: number; comic_count: number }>
+    Array<{ id: number; name: string; resource: string; is_hidden: number; comic_count: number; groups: string[] }>
   > => ipcRenderer.invoke('get-all-tags', search),
 
   updateTag: (id: number, opts: { name?: string; isHidden?: boolean }): Promise<boolean> =>
