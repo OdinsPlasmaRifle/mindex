@@ -69,6 +69,20 @@ function buildMenu(): void {
         ]
       : []),
     {
+      id: 'view',
+      label: t('menu.view'),
+      submenu: [
+        { role: 'reload', label: t('menu.reload') },
+        { role: 'forceReload', label: t('menu.forceReload') },
+        { type: 'separator' },
+        { role: 'resetZoom', label: t('menu.resetZoom') },
+        { role: 'zoomIn', label: t('menu.zoomIn') },
+        { role: 'zoomOut', label: t('menu.zoomOut') },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: t('menu.toggleFullScreen') }
+      ]
+    },
+    {
       label: t('menu.preferences'),
       submenu: [
         {
@@ -98,20 +112,6 @@ function buildMenu(): void {
               }
             ]
           : [])
-      ]
-    },
-    {
-      id: 'view',
-      label: t('menu.view'),
-      submenu: [
-        { role: 'reload', label: t('menu.reload') },
-        { role: 'forceReload', label: t('menu.forceReload') },
-        { type: 'separator' },
-        { role: 'resetZoom', label: t('menu.resetZoom') },
-        { role: 'zoomIn', label: t('menu.zoomIn') },
-        { role: 'zoomOut', label: t('menu.zoomOut') },
-        { type: 'separator' },
-        { role: 'togglefullscreen', label: t('menu.toggleFullScreen') }
       ]
     }
   ]
