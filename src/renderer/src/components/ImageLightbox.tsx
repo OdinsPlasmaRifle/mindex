@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { CloseIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 5
@@ -12,6 +13,7 @@ interface ImageLightboxProps {
 }
 
 export default function ImageLightbox({ src, alt, onClose }: ImageLightboxProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [view, setView] = useState({ zoom: 1, panX: 0, panY: 0 })
   const dragging = useRef(false)
   const lastPos = useRef({ x: 0, y: 0 })
@@ -125,19 +127,19 @@ export default function ImageLightbox({ src, alt, onClose }: ImageLightboxProps)
 
       {/* Controls */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 bg-black/60 rounded-full px-2 py-1.5 text-white">
-        <button onClick={() => zoomAtCenter(-ZOOM_STEP)} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer" title="Zoom out (-)">
+        <button onClick={() => zoomAtCenter(-ZOOM_STEP)} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer" title={t('lightbox.zoomOut')}>
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" d="M5 12h14" />
           </svg>
         </button>
         <span className="text-xs font-medium w-12 text-center select-none">{zoomPercent}%</span>
-        <button onClick={() => zoomAtCenter(ZOOM_STEP)} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer" title="Zoom in (+)">
+        <button onClick={() => zoomAtCenter(ZOOM_STEP)} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer" title={t('lightbox.zoomIn')}>
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" d="M12 5v14M5 12h14" />
           </svg>
         </button>
         {isZoomed && (
-          <button onClick={resetView} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer ml-1" title="Reset (0)">
+          <button onClick={resetView} className="p-1.5 hover:bg-white/15 rounded-full transition-colors cursor-pointer ml-1" title={t('lightbox.reset')}>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 9V4.5M9 9H4.5M9 9 3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5 5.25 5.25" />
             </svg>

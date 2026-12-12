@@ -54,6 +54,7 @@ import {
 import { refreshComic } from './scan'
 import { notifyClients } from './server'
 import { registerTagHandlers } from './tags'
+import { t } from './i18n'
 
 // IPC wiring only. Each handler normalises its arguments and delegates to the
 // module that owns the behaviour, so channel names stay in one place and the
@@ -137,14 +138,14 @@ function registerComicHandlers(): void {
   // Opens a folder (or any path) with the OS handler. Reading a comic goes
   // through the reader module instead.
   ipcMain.handle('open-file', async (_event, filePath: string) => {
-    if (!filePath) return { error: 'No file path recorded — try refreshing the comic.' }
+    if (!filePath) return { error: t('error.noFilePath') }
 
     // Catch a stale or mismatched path before handing it to the OS, which fails
     // silently. A missing file usually means the folder was renamed or moved
     // since the last scan.
     if (!existsSync(filePath)) {
       console.error('open-file: path does not exist:', filePath)
-      return { error: `File not found on disk: ${basename(filePath)}` }
+      return { error: t('error.fileMissing', { name: basename(filePath) }) }
     }
 
     try {
@@ -191,7 +192,7 @@ function registerHiddenContentHandlers(): void {
   ipcMain.handle('set-hidden-content-visible', (_event, visible: boolean, pin?: string) => {
     // Concealing never requires a PIN; revealing does when one is configured.
     if (visible && hasHiddenContentPin() && !verifyHiddenContentPin(pin)) {
-      return { ok: false, error: 'Incorrect PIN.' }
+      return { ok: false, error: t('error.pinIncorrect') }
     }
     setHiddenContentVisible(visible)
     broadcastHiddenContentState()
@@ -245,11 +246,11 @@ function registerSourceHandlers(): void {
 
   ipcMain.handle('update-source-path', async (event, id: number) => {
     const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win) return { ok: false, error: 'No window available.' }
+    if (!win) return { ok: false, error: t('error.noWindow') }
 
     const picked = await dialog.showOpenDialog(win, {
       properties: ['openDirectory'],
-      title: 'Select New Directory Location'
+      title: t('dialog.selectNewDirectory')
     })
     if (picked.canceled || picked.filePaths.length === 0) return { ok: false, canceled: true }
 

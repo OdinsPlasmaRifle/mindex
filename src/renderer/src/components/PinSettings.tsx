@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import PinInput, { PIN_LENGTH } from './PinInput'
 import Modal from './Modal'
 import { EyeIcon, EyeOffIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 type Mode = 'set' | 'change' | 'remove'
 /** set: new → confirm.  change: current → new → confirm.  remove: current. */
@@ -15,13 +16,14 @@ function RevealToggle({
   revealed: boolean
   onToggle(): void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-pressed={revealed}
-      title={revealed ? 'Hide PIN' : 'Show PIN'}
-      aria-label={revealed ? 'Hide PIN' : 'Show PIN'}
+      title={revealed ? t('pin.hide') : t('pin.show')}
+      aria-label={revealed ? t('pin.hide') : t('pin.show')}
       className="flex items-center justify-center w-9 h-9 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors"
     >
       {revealed ? <EyeIcon className="w-4 h-4" /> : <EyeOffIcon className="w-4 h-4" />}
@@ -30,12 +32,12 @@ function RevealToggle({
 }
 
 function ImportantNote(): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <div className="mt-4 p-3 rounded-md border border-amber-500/30 bg-amber-500/5">
-      <p className="text-xs font-medium text-amber-500 mb-1">Important</p>
+      <p className="text-xs font-medium text-amber-500 mb-1">{t('pin.important')}</p>
       <p className="text-xs text-[var(--muted-foreground)]">
-        Your PIN cannot be recovered or reset if you forget it. It is not included in backups, and
-        the only way to clear a forgotten PIN is to erase all data. Keep it somewhere safe.
+        {t('pin.importantNote')}
       </p>
     </div>
   )
@@ -53,6 +55,7 @@ const DANGER =
  * the whole set/change/remove flow runs inside a single stepped modal.
  */
 export default function PinSettings(): React.JSX.Element {
+  const { t } = useTranslation()
   const [hasPin, setHasPin] = useState(false)
   const [mode, setMode] = useState<Mode | null>(null)
   const [step, setStep] = useState<Step>('new')
@@ -104,7 +107,7 @@ export default function PinSettings(): React.JSX.Element {
     const result = await api.verifyHiddenContentPin(candidate)
     setBusy(false)
     if (!result.ok) {
-      setError(result.error ?? 'Current PIN is incorrect.')
+      setError(result.error ?? t('error.pinCurrentIncorrect'))
       setCurrentPin('')
       return
     }
@@ -114,7 +117,7 @@ export default function PinSettings(): React.JSX.Element {
 
   const goToConfirm = (pin?: string): void => {
     if ((pin ?? newPin).length !== PIN_LENGTH) {
-      setError(`PIN must be exactly ${PIN_LENGTH} digits.`)
+      setError(t('error.pinLength', { count: PIN_LENGTH }))
       return
     }
     setError(null)
@@ -124,7 +127,7 @@ export default function PinSettings(): React.JSX.Element {
 
   const handleSave = async (candidate: string): Promise<void> => {
     if (candidate !== newPin) {
-      setError('PINs do not match.')
+      setError(t('pin.mismatch'))
       setConfirmPin('')
       return
     }
@@ -137,13 +140,13 @@ export default function PinSettings(): React.JSX.Element {
       setStep(mode === 'change' ? 'current' : 'new')
       setCurrentPin('')
       setConfirmPin('')
-      setError(result.error ?? 'Could not save PIN.')
+      setError(result.error ?? t('pin.saveFailed'))
       return
     }
     const wasChange = mode === 'change'
     close()
     await refresh()
-    setNotice(wasChange ? 'PIN changed.' : 'PIN set.')
+    setNotice(wasChange ? t('pin.changed') : t('pin.wasSet'))
   }
 
   const handleRemove = async (): Promise<void> => {
@@ -152,52 +155,52 @@ export default function PinSettings(): React.JSX.Element {
     setBusy(false)
     if (!result.ok) {
       setCurrentPin('')
-      setError(result.error ?? 'Could not remove PIN.')
+      setError(result.error ?? t('pin.removeFailed'))
       return
     }
     close()
     await refresh()
-    setNotice('PIN removed.')
+    setNotice(t('pin.removed'))
   }
 
   const reveal = <RevealToggle revealed={revealed} onToggle={() => setRevealed((r) => !r)} />
 
   const title =
     step === 'confirm'
-      ? 'Confirm your PIN'
+      ? t('pin.confirmTitle')
       : mode === 'remove'
-        ? 'Remove PIN'
+        ? t('pin.remove')
         : mode === 'change'
           ? step === 'current'
-            ? 'Change PIN'
-            : 'New PIN'
-          : 'Set PIN'
+            ? t('pin.change')
+            : t('pin.new')
+          : t('pin.set')
 
   const description =
     step === 'confirm'
-      ? 'Re-enter the PIN to make sure it was typed correctly.'
+      ? t('pin.confirmDescription')
       : step === 'current'
         ? mode === 'remove'
-          ? 'Enter your current PIN to stop requiring it for hidden content.'
-          : 'Enter your current PIN to continue.'
-        : `Choose a ${PIN_LENGTH}-digit PIN. You will need it every time you show hidden content.`
+          ? t('pin.currentToRemove')
+          : t('pin.currentToContinue')
+        : t('pin.choose', { count: PIN_LENGTH })
 
   return (
     <div>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-sm font-medium">PIN</h3>
+          <h3 className="text-sm font-medium">{t('pin.label')}</h3>
           <p className="text-sm text-[var(--muted-foreground)]">
             {hasPin
-              ? 'A PIN is required to show hidden content.'
-              : `Set a ${PIN_LENGTH}-digit PIN to require it before showing hidden content.`}
+              ? t('pin.required')
+              : t('pin.notSet', { count: PIN_LENGTH })}
           </p>
           {notice && <p className="mt-2 text-sm text-[var(--muted-foreground)]">{notice}</p>}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <button type="button" className={BUTTON} onClick={() => open(hasPin ? 'change' : 'set')}>
-            {hasPin ? 'Change PIN' : 'Set PIN'}
+            {hasPin ? t('pin.change') : t('pin.set')}
           </button>
           {hasPin && (
             <button
@@ -205,7 +208,7 @@ export default function PinSettings(): React.JSX.Element {
               className="px-3 py-1.5 text-sm rounded-md text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
               onClick={() => open('remove')}
             >
-              Remove
+              {t('common.remove')}
             </button>
           )}
         </div>
@@ -221,7 +224,7 @@ export default function PinSettings(): React.JSX.Element {
             {/* Back returns to the previous step; on a first step it cancels. */}
             {step === 'current' || (step === 'new' && mode === 'set') ? (
               <button type="button" onClick={close} disabled={busy} className={BUTTON}>
-                Cancel
+                {t('common.cancel')}
               </button>
             ) : (
               <button
@@ -233,7 +236,7 @@ export default function PinSettings(): React.JSX.Element {
                 disabled={busy}
                 className={BUTTON}
               >
-                Back
+                {t('common.back')}
               </button>
             )}
 
@@ -244,7 +247,7 @@ export default function PinSettings(): React.JSX.Element {
                 disabled={currentPin.length !== PIN_LENGTH || busy}
                 className={DANGER}
               >
-                {busy ? 'Removing...' : 'Remove PIN'}
+                {busy ? t('pin.removing') : t('pin.remove')}
               </button>
             )}
 
@@ -255,7 +258,7 @@ export default function PinSettings(): React.JSX.Element {
                 disabled={currentPin.length !== PIN_LENGTH || busy}
                 className={PRIMARY}
               >
-                {busy ? 'Checking...' : 'Continue'}
+                {busy ? t('pin.checking') : t('common.continue')}
               </button>
             )}
 
@@ -266,7 +269,7 @@ export default function PinSettings(): React.JSX.Element {
                 disabled={newPin.length !== PIN_LENGTH || busy}
                 className={PRIMARY}
               >
-                Continue
+                {t('common.continue')}
               </button>
             )}
 
@@ -277,7 +280,7 @@ export default function PinSettings(): React.JSX.Element {
                 disabled={confirmPin.length !== PIN_LENGTH || busy}
                 className={PRIMARY}
               >
-                {busy ? 'Saving...' : mode === 'change' ? 'Change PIN' : 'Set PIN'}
+                {busy ? t('common.saving') : mode === 'change' ? t('pin.change') : t('pin.set')}
               </button>
             )}
           </>
@@ -286,7 +289,7 @@ export default function PinSettings(): React.JSX.Element {
         {step === 'current' ? (
           <PinInput
             key="current"
-            label="Current PIN"
+            label={t('pin.current')}
             value={currentPin}
             onChange={(v) => {
               setCurrentPin(v)
@@ -303,7 +306,7 @@ export default function PinSettings(): React.JSX.Element {
         ) : step === 'new' ? (
           <PinInput
             key="new"
-            label={mode === 'change' ? 'New PIN' : 'PIN'}
+            label={mode === 'change' ? t('pin.new') : t('pin.label')}
             value={newPin}
             onChange={(v) => {
               setNewPin(v)
@@ -319,7 +322,7 @@ export default function PinSettings(): React.JSX.Element {
         ) : (
           <PinInput
             key="confirm"
-            label="Confirm PIN"
+            label={t('pin.confirm')}
             value={confirmPin}
             onChange={(v) => {
               setConfirmPin(v)

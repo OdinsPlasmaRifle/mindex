@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export const PIN_LENGTH = 5
 
@@ -32,6 +33,7 @@ export default function PinInput({
   reveal = false,
   action
 }: PinInputProps): React.JSX.Element {
+  const { t } = useTranslation()
   const inputs = useRef<Array<HTMLInputElement | null>>([])
 
   useEffect(() => {
@@ -104,7 +106,7 @@ export default function PinInput({
             maxLength={1}
             disabled={disabled}
             value={value[i] ?? ''}
-            aria-label={`${label ?? 'PIN'} digit ${i + 1}`}
+            aria-label={t('pin.digit', { label: label ?? t('pin.label'), number: i + 1 })}
             onChange={(e) => handleChange(i, e.target.value)}
             onKeyDown={(e) => handleKeyDown(i, e)}
             onFocus={(e) => e.target.select()}

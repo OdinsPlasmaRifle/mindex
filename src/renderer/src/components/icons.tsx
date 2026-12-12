@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 // Single home for the Heroicons outline paths used across the app. Each icon was
 // previously inlined at every call site — the eye-off path alone appeared in six
 // files — so a tweak meant hunting down copies.
@@ -237,12 +238,13 @@ export function HeartToggle({
   onClick,
   className = 'w-4 h-4'
 }: ToggleProps): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={filled}
-      aria-label={filled ? 'Remove from favourites' : 'Add to favourites'}
+      aria-label={filled ? t('common.removeFavorite') : t('common.addFavorite')}
       className="text-current hover:opacity-75 transition-opacity cursor-pointer"
     >
       <HeartIcon className={className} filled={filled} />
@@ -256,12 +258,13 @@ export function BookmarkToggle({
   onClick,
   className = 'w-4 h-4'
 }: ToggleProps): React.JSX.Element {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={filled}
-      aria-label={filled ? 'Remove bookmark' : 'Add bookmark'}
+      aria-label={filled ? t('common.removeBookmark') : t('common.addBookmark')}
       className="text-current hover:opacity-75 transition-opacity cursor-pointer"
     >
       <BookmarkIcon className={className} filled={filled} />

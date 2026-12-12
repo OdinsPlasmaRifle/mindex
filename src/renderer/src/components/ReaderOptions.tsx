@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { api } from '../lib/api'
 import type { ReaderConfig, ReaderKind } from '../types'
+import { useTranslation } from 'react-i18next'
 
 /** A choice in progress: nothing selected yet, or a kind still missing its path. */
 export interface ReaderDraft {
@@ -13,15 +14,7 @@ interface ReaderOptionsProps {
   onChange(next: ReaderDraft): void
 }
 
-const OPTIONS: Array<{ kind: ReaderKind; title: string; description?: string }> = [
-  { kind: 'minlay', title: 'Minlay' },
-  { kind: 'custom', title: 'Another application' },
-  {
-    kind: 'system',
-    title: 'System default',
-    description: 'Whatever your computer already uses to open comic files.'
-  }
-]
+const OPTIONS: ReaderKind[] = ['minlay', 'custom', 'system']
 
 /**
  * True when the config can be saved as it stands. Minlay needs no path when
@@ -33,6 +26,7 @@ export function isReaderComplete(draft: ReaderDraft): draft is ReaderConfig {
 
 /** The three ways to open a comic, with a path picker for the two that need one. */
 export default function ReaderOptions({ value, onChange }: ReaderOptionsProps): React.JSX.Element {
+  const { t } = useTranslation()
   // Each kind remembers the path picked for it, so switching between options
   // and back does not lose it.
   const [paths, setPaths] = useState<Record<'minlay' | 'custom', string | null>>({
@@ -68,12 +62,12 @@ export default function ReaderOptions({ value, onChange }: ReaderOptionsProps): 
 
   return (
     <div className="space-y-2">
-      {OPTIONS.map((option) => {
-        const selected = value.kind === option.kind
-        const path = option.kind === 'system' ? null : paths[option.kind]
+      {OPTIONS.map((kind) => {
+        const selected = value.kind === kind
+        const path = kind === 'system' ? null : paths[kind]
         return (
           <label
-            key={option.kind}
+            key={kind}
             className={`block rounded-lg border p-3 cursor-pointer transition-colors ${selected ? 'border-[var(--primary)] bg-[var(--secondary)]' : 'border-[var(--border)] hover:bg-[var(--secondary)]'}`}
           >
             <div className="flex items-start gap-3">
@@ -82,37 +76,37 @@ export default function ReaderOptions({ value, onChange }: ReaderOptionsProps): 
                 name={groupName}
                 className="mt-1"
                 checked={selected}
-                onChange={() => select(option.kind)}
+                onChange={() => select(kind)}
               />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium">{option.title}</div>
-                {option.description && (
-                  <p className="text-xs text-[var(--muted-foreground)]">{option.description}</p>
+                <div className="text-sm font-medium">{t(`reader.option.${kind}`)}</div>
+                {kind === 'system' && (
+                  <p className="text-xs text-[var(--muted-foreground)]">{t('reader.systemDescription')}</p>
                 )}
-                {selected && option.kind === 'custom' && (
+                {selected && kind === 'custom' && (
                   <div className="mt-2 flex items-center gap-2">
                     <span
                       className="min-w-0 flex-1 truncate text-xs text-[var(--muted-foreground)]"
                       title={path ?? undefined}
                     >
-                      {path ?? 'No application chosen'}
+                      {path ?? t('reader.noApplication')}
                     </span>
                     <button
                       type="button"
                       onClick={() => void browse('custom')}
                       className="shrink-0 px-2 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--card)] transition-colors"
                     >
-                      {path ? 'Change…' : 'Browse…'}
+                      {path ? t('reader.change') : t('reader.browse')}
                     </button>
                   </div>
                 )}
-                {selected && option.kind === 'minlay' && detected !== undefined && (
+                {selected && kind === 'minlay' && detected !== undefined && (
                   <div className="mt-2 flex items-center gap-2">
                     <span
                       className="min-w-0 flex-1 truncate text-xs text-[var(--muted-foreground)]"
                       title={path ?? detected ?? undefined}
                     >
-                      {path ?? (detected ? `Found at ${detected}` : 'Minlay was not found on this computer')}
+                      {path ?? (detected ? t('reader.foundAt', { path: detected }) : t('reader.minlayMissing'))}
                     </span>
                     {/* Only needed when it was not found, or to point at a different copy. */}
                     <button
@@ -120,7 +114,7 @@ export default function ReaderOptions({ value, onChange }: ReaderOptionsProps): 
                       onClick={() => void browse('minlay')}
                       className="shrink-0 px-2 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--card)] transition-colors"
                     >
-                      {path || detected ? 'Change…' : 'Browse…'}
+                      {path || detected ? t('reader.change') : t('reader.browse')}
                     </button>
                   </div>
                 )}

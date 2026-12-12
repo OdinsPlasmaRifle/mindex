@@ -88,6 +88,25 @@ In short: `src/main` is the Node side, `src/preload` exposes a typed API over
 - **`open-file` is for folders only** (comic directory, source path). It still
   uses the OS handler, with errors surfaced rather than swallowed.
 - **Icons are inline SVG** collected in `src/renderer/src/components/icons.tsx`.
+- **Every word shown to a person comes from a language file**
+  (`src/shared/locales/en.json`), looked up by key through i18next: window
+  text, tooltips and `aria-label`s, native menus and dialogs, errors, the
+  typed confirm word, the "Volume 1" / "Chapter 2" labels, and API error
+  messages. Nothing readable is written in the code. Components use
+  `useTranslation()` (and `<Trans>` where the text has markup inside it);
+  other window code imports `t` from `renderer/src/i18n`, the main process
+  from `main/i18n`. To add a string, add a key to `en.json` (nested by
+  screen, `common.*` for shared words, `menu.*`, `dialog.*`, `error.*`,
+  `api.*` for the main process) and call `t('that.key')`; keys are
+  type-checked against `en.json`, so a wrong one fails `npm run typecheck`.
+  Use `{{name}}` for values and `count` with `_one` / `_other` keys for
+  plurals; never join translated fragments or append an "s". **Never call
+  `t` at module level**: the main process only learns the system language
+  once the app is ready, so a label looked up at import time is stuck in
+  English. To add a language, copy `en.json` to `<code>.json`, translate
+  the values and list it in `resources` in `src/shared/i18n.ts`; the
+  system language picks it, with English filling any gaps. Minlay is set
+  up the same way.
 
 ## Toolchain notes
 

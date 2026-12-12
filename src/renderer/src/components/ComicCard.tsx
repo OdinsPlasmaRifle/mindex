@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { api, localFileUrl } from '../lib/api'
 import type { Comic } from '../types'
 import { BookmarkIcon, HeartIcon, WarningIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 interface ComicCardProps {
   comic: Comic
@@ -12,6 +13,7 @@ interface ComicCardProps {
 }
 
 export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, sourceMissing, libraryId }: ComicCardProps): React.JSX.Element {
+  const { t } = useTranslation()
   const handleToggleFavorite = async (e: React.MouseEvent): Promise<void> => {
     e.preventDefault()
     e.stopPropagation()
@@ -59,7 +61,7 @@ export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, s
           {sourceMissing && (
             <div
               className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60"
-              title="Source directory not found"
+              title={t('comic.sourceMissing')}
             >
               <WarningIcon className="w-4 h-4 text-red-500" />
             </div>
@@ -67,7 +69,7 @@ export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, s
           <button
             onClick={handleToggleBookmark}
             aria-pressed={comic.bookmark === 1}
-            aria-label={comic.bookmark === 1 ? 'Remove bookmark' : 'Add bookmark'}
+            aria-label={comic.bookmark === 1 ? t('common.removeBookmark') : t('common.addBookmark')}
             className={`w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors${sourceMissing ? ' pointer-events-none opacity-50' : ''}`}
           >
             <BookmarkIcon filled={comic.bookmark === 1} fillColor="white" stroke="white" />
@@ -75,7 +77,7 @@ export default function ComicCard({ comic, onFavoriteToggle, onBookmarkToggle, s
           <button
             onClick={handleToggleFavorite}
             aria-pressed={comic.favorite === 1}
-            aria-label={comic.favorite === 1 ? 'Remove from favourites' : 'Add to favourites'}
+            aria-label={comic.favorite === 1 ? t('common.removeFavorite') : t('common.addFavorite')}
             className={`w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors${sourceMissing ? ' pointer-events-none opacity-50' : ''}`}
           >
             <HeartIcon filled={comic.favorite === 1} fillColor="white" stroke="white" />

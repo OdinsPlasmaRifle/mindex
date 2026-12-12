@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import { randomBytes, scryptSync, timingSafeEqual } from 'crypto'
 import { getDb } from './db'
 import { notifyClients } from './server'
+import { t } from './i18n'
 
 // Rebuilding the application menu is owned by the main entry point; this module
 // only needs to ask for it after state changes that the menu reflects.
@@ -111,8 +112,8 @@ export function verifyHiddenContentPin(pin: unknown): boolean {
 export function pinFailureMessage(): string {
   const wait = pinLockRemainingMs()
   return wait > 0
-    ? `Too many attempts. Try again in ${Math.ceil(wait / 1000)}s.`
-    : 'Current PIN is incorrect.'
+    ? t('error.pinLocked', { seconds: Math.ceil(wait / 1000) })
+    : t('error.pinCurrentIncorrect')
 }
 
 export function setHiddenContentPin(
@@ -123,7 +124,7 @@ export function setHiddenContentPin(
     return { ok: false, error: pinFailureMessage() }
   }
   if (!isValidPinFormat(newPin)) {
-    return { ok: false, error: `PIN must be exactly ${PIN_LENGTH} digits.` }
+    return { ok: false, error: t('error.pinLength', { count: PIN_LENGTH }) }
   }
   writePinRecord(newPin)
   return { ok: true }

@@ -1,6 +1,7 @@
 import { api } from '../lib/api'
 import { readChapter } from '../lib/read'
 import { BookmarkIcon, CloseIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 interface PageBookmarksProps {
   chapterId: number
@@ -20,6 +21,7 @@ export default function PageBookmarks({
   file,
   pages
 }: PageBookmarksProps): React.JSX.Element | null {
+  const { t } = useTranslation()
   if (pages.length === 0) return null
 
   return (
@@ -32,17 +34,17 @@ export default function PageBookmarks({
           <button
             type="button"
             onClick={() => void readChapter(chapterId, page)}
-            title={`Open at page ${page + 1}`}
+            title={t('bookmarks.openAtPage', { page: page + 1 })}
             className="flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-l-full hover:text-[var(--foreground)] transition-colors cursor-pointer"
           >
             <BookmarkIcon className="w-3 h-3" filled />
-            p. {page + 1}
+            {t('bookmarks.page', { page: page + 1 })}
           </button>
           <button
             type="button"
             onClick={() => void api.removePageBookmark(file, page)}
-            title="Remove bookmark"
-            aria-label={`Remove bookmark on page ${page + 1}`}
+            title={t('common.removeBookmark')}
+            aria-label={t('bookmarks.removeOnPage', { page: page + 1 })}
             className="pl-0.5 pr-1.5 py-0.5 rounded-r-full hover:text-[var(--foreground)] transition-colors cursor-pointer"
           >
             <CloseIcon className="w-3 h-3" />

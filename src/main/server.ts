@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'fs'
 import { createServer, type Server, type Socket } from 'net'
 import { userInfo } from 'os'
 import { join } from 'path'
+import { t } from './i18n'
 
 // The local API other apps on this machine (minlay) use to read and change
 // library data. Mindex owns that data; nothing else opens its database.
@@ -76,7 +77,7 @@ async function handleLine(
 
   const handler = typeof message.method === 'string' ? handlers[message.method] : undefined
   if (!handler) {
-    reply({ error: { code: -32601, message: `Unknown method: ${String(message.method)}` } })
+    reply({ error: { code: -32601, message: t('api.unknownMethod', { method: String(message.method) }) } })
     return
   }
   try {

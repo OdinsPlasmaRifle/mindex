@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { api } from '../lib/api'
 import PinInput, { PIN_LENGTH } from './PinInput'
 import Modal from './Modal'
+import { useTranslation } from 'react-i18next'
 
 interface PinPromptModalProps {
   open: boolean
@@ -15,6 +16,7 @@ export default function PinPromptModal({
   onCancel,
   onSuccess
 }: PinPromptModalProps): React.JSX.Element | null {
+  const { t } = useTranslation()
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -36,19 +38,19 @@ export default function PinPromptModal({
       if (result.ok) {
         onSuccess()
       } else {
-        setError(result.error ?? 'Incorrect PIN.')
+        setError(result.error ?? t('error.pinIncorrect'))
         setPin('')
       }
     },
-    [busy, onSuccess]
+    [busy, onSuccess, t]
   )
 
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      title="Enter PIN"
-      description="Your PIN is required to show hidden content."
+      title={t('pin.enterTitle')}
+      description={t('pin.enterDescription')}
       footer={
         <>
           <button
@@ -56,7 +58,7 @@ export default function PinPromptModal({
             onClick={onCancel}
             className="px-3 py-1.5 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -64,7 +66,7 @@ export default function PinPromptModal({
             disabled={pin.length !== PIN_LENGTH || busy}
             className="px-3 py-1.5 text-sm rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] disabled:opacity-50 transition-colors"
           >
-            {busy ? 'Checking...' : 'Unlock'}
+            {busy ? t('pin.checking') : t('pin.unlock')}
           </button>
         </>
       }

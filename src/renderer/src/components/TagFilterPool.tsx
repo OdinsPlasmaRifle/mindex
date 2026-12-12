@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { onHiddenContentVisibilityChanged, onTagsUpdated } from '../lib/ipcEvents'
 import type { TagFilterState } from '../types'
 import { HiddenIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 interface TagFilterPoolProps {
   libraryId: number
@@ -15,11 +16,11 @@ export default function TagFilterPool({
   value,
   onChange
 }: TagFilterPoolProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [tags, setTags] = useState<Array<{ id: number; name: string; is_hidden: number }>>([])
 
   const load = useCallback(async () => {
-    const t = await api.getLibraryTags(libraryId)
-    setTags(t)
+    setTags(await api.getLibraryTags(libraryId))
   }, [libraryId])
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export default function TagFilterPool({
   if (tags.length === 0) {
     return (
       <div className="text-sm text-[var(--muted-foreground)]">
-        No tags yet. Add tags from a comic to filter by them.
+        {t('tagFilter.empty')}
       </div>
     )
   }
@@ -71,7 +72,7 @@ export default function TagFilterPool({
             type="button"
             onClick={() => cycle(tag.id)}
             className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${cls}`}
-            title={tag.is_hidden === 1 ? 'Hidden tag' : undefined}
+            title={tag.is_hidden === 1 ? t('tags.hiddenTag') : undefined}
           >
             {tag.is_hidden === 1 && (
               <HiddenIcon className="w-3 h-3" />
@@ -86,7 +87,7 @@ export default function TagFilterPool({
           onClick={handleClear}
           className="ml-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors underline"
         >
-          Clear
+          {t('common.clear')}
         </button>
       )}
     </div>

@@ -3,6 +3,7 @@ import { localFileUrl } from '../lib/api'
 import { generateIdenticon } from '../lib/identicon'
 import type { LibraryWithCount } from '../types'
 import { CogIcon, HiddenIcon, WarningIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 interface LibraryCardProps {
   library: LibraryWithCount
@@ -10,6 +11,7 @@ interface LibraryCardProps {
 }
 
 export default function LibraryCard({ library, sourceMissing }: LibraryCardProps): React.JSX.Element {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   // The whole card is a link, and a link may not contain another link, so the
@@ -37,8 +39,8 @@ export default function LibraryCard({ library, sourceMissing }: LibraryCardProps
               type="button"
               onClick={openEdit}
               className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors cursor-pointer"
-              title="Sources cannot be found"
-              aria-label="Sources cannot be found — edit library"
+              title={t('library.sourcesMissing')}
+              aria-label={t('library.sourcesMissingEdit')}
             >
               <WarningIcon className="w-4 h-4 text-red-500" />
             </button>
@@ -52,7 +54,7 @@ export default function LibraryCard({ library, sourceMissing }: LibraryCardProps
             type="button"
             onClick={openEdit}
             className="w-8 h-8 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 transition-colors cursor-pointer"
-            aria-label="Edit library"
+            aria-label={t('library.edit')}
           >
             <CogIcon className="w-4 h-4 text-white" />
           </button>
@@ -71,7 +73,7 @@ export default function LibraryCard({ library, sourceMissing }: LibraryCardProps
           </p>
         )}
         <p className="text-xs text-[var(--muted-foreground)] mt-1">
-          {library.comic_count} comic{library.comic_count !== 1 ? 's' : ''}
+          {t('library.comicCount', { count: library.comic_count })}
         </p>
       </div>
     </Link>

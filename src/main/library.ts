@@ -3,6 +3,7 @@ import { existsSync } from 'fs'
 import { getDb } from './db'
 import { importSource } from './scan'
 import { getHiddenContentVisible } from './hiddenContent'
+import { t } from './i18n'
 
 // Libraries and their sources. A "source" is a directory on disk that a library
 // scans; comics store paths relative to it, so repointing a source relocates a
@@ -50,7 +51,7 @@ export function updateSourcePath(id: number, newPath: string): UpdateSourcePathR
   const row = db.prepare('SELECT id FROM source WHERE id = ?').get(id) as
     | { id: number }
     | undefined
-  if (!row) return { ok: false, error: 'That source no longer exists.' }
+  if (!row) return { ok: false, error: t('error.sourceGone') }
 
   // source.path is UNIQUE, so pointing two sources at one directory would throw
   // from SQLite and reject the IPC call — which reached the renderer as an
@@ -59,7 +60,7 @@ export function updateSourcePath(id: number, newPath: string): UpdateSourcePathR
     | { id: number }
     | undefined
   if (clash) {
-    return { ok: false, error: 'Another source already points at that directory.' }
+    return { ok: false, error: t('error.sourceClash') }
   }
 
   db.prepare('UPDATE source SET path = ? WHERE id = ?').run(newPath, id)
@@ -101,7 +102,7 @@ export function addSource(path: string, libraryId: number): { id: number; import
 export async function pickSourceDirectory(win: BrowserWindow): Promise<string | null> {
   const result = await dialog.showOpenDialog(win, {
     properties: ['openDirectory'],
-    title: 'Select Source Directory'
+    title: t('dialog.selectSource')
   })
   if (result.canceled || result.filePaths.length === 0) return null
   return result.filePaths[0]
@@ -207,8 +208,8 @@ export function deleteLibrary(id: number): boolean {
 export async function pickLibraryImage(win: BrowserWindow): Promise<string | null> {
   const result = await dialog.showOpenDialog(win, {
     properties: ['openFile'],
-    title: 'Select Library Image',
-    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }]
+    title: t('dialog.selectLibraryImage'),
+    filters: [{ name: t('dialog.images'), extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] }]
   })
   if (result.canceled || result.filePaths.length === 0) return null
   return result.filePaths[0]

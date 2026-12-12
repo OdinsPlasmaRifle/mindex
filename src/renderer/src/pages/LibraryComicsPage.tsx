@@ -10,6 +10,7 @@ import SortMenu from '../components/SortMenu'
 import Pagination from '../components/Pagination'
 import TagFilterPool from '../components/TagFilterPool'
 import { BookmarkIcon, CogIcon, HeartIcon, HiddenIcon, ShuffleIcon, TagIcon } from '../components/icons'
+import { useTranslation } from 'react-i18next'
 
 const PAGE_SIZE = 20
 
@@ -39,6 +40,7 @@ const DEFAULT_VIEW: ViewState = {
 const savedViews: Record<number, ViewState> = {}
 
 export default function LibraryComicsPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const libraryId = parseInt(id!, 10)
   const navigate = useNavigate()
@@ -161,7 +163,7 @@ export default function LibraryComicsPage(): React.JSX.Element {
           to="/"
           className="inline-block mb-4 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to libraries
+          {t('common.backToLibraries')}
         </Link>
 
         {library && (
@@ -173,7 +175,7 @@ export default function LibraryComicsPage(): React.JSX.Element {
             <Link
               to={`/library/${libraryId}/edit`}
               className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-              title="Edit library"
+              title={t('library.edit')}
             >
               <CogIcon className="w-5 h-5" />
             </Link>
@@ -187,13 +189,13 @@ export default function LibraryComicsPage(): React.JSX.Element {
           <div className="flex items-center gap-3 mb-4">
             <button
               onClick={handleRandom}
-              title="Open a random comic from this library"
+              title={t('library.randomTitle')}
               className="flex items-center gap-1.5 px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
             >
               <ShuffleIcon />
-              Random
+              {t('library.random')}
             </button>
-            <p className="text-sm text-[var(--muted-foreground)]">{library.comic_count} comic{library.comic_count !== 1 ? 's' : ''}</p>
+            <p className="text-sm text-[var(--muted-foreground)]">{t('library.comicCount', { count: library.comic_count })}</p>
           </div>
         )}
 
@@ -208,7 +210,7 @@ export default function LibraryComicsPage(): React.JSX.Element {
             }`}
           >
             <HeartIcon filled={favoritesOnly} />
-            Favourites
+            {t('library.favorites')}
           </button>
           <button
             onClick={handleToggleBookmarks}
@@ -220,7 +222,7 @@ export default function LibraryComicsPage(): React.JSX.Element {
             }`}
           >
             <BookmarkIcon filled={bookmarksOnly} />
-            Bookmarks
+            {t('library.bookmarks')}
           </button>
           <button
             onClick={() => setTagsPanelOpen((o) => !o)}
@@ -232,7 +234,9 @@ export default function LibraryComicsPage(): React.JSX.Element {
             }`}
           >
             <TagIcon />
-            Tags{Object.keys(tagFilters).length > 0 ? ` (${Object.keys(tagFilters).length})` : ''}
+            {Object.keys(tagFilters).length > 0
+              ? t('library.tagsSelected', { selected: Object.keys(tagFilters).length })
+              : t('library.tags')}
           </button>
           <SortMenu value={sort} onChange={handleSortChange} />
         </div>
@@ -253,14 +257,14 @@ export default function LibraryComicsPage(): React.JSX.Element {
         {comics.length === 0 ? (
           <div className="text-center py-20 text-[var(--muted-foreground)]">
             {search
-              ? 'No comics found matching your search.'
+              ? t('library.noMatch')
               : favoritesOnly && bookmarksOnly
-                ? 'No comics in this library are both favourited and bookmarked.'
+                ? t('library.noFavoriteBookmarked')
                 : favoritesOnly
-                  ? 'No favourited comics in this library.'
+                  ? t('library.noFavorites')
                   : bookmarksOnly
-                    ? 'No bookmarked comics in this library.'
-                    : 'No comics in this library yet. Edit this library to add sources.'}
+                    ? t('library.noBookmarks')
+                    : t('library.empty')}
           </div>
         ) : (
           <>

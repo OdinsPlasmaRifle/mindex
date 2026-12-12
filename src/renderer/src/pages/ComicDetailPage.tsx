@@ -17,6 +17,7 @@ import {
   ShuffleIcon
 } from '../components/icons'
 import PageMessage from '../components/PageMessage'
+import { useTranslation } from 'react-i18next'
 
 function VolumeAccordion({
   vol,
@@ -31,6 +32,7 @@ function VolumeAccordion({
   readChapterIds: Set<number>
   markChapterRead: (id: number) => void
 }): React.JSX.Element {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(defaultOpen)
   const [volFavorite, setVolFavorite] = useState(vol.favorite)
   const [volBookmark, setVolBookmark] = useState(vol.bookmark)
@@ -103,7 +105,7 @@ function VolumeAccordion({
             className={`font-medium ${canReadVolume ? 'hover:underline' : ''}`}
             onClick={canReadVolume ? (e) => { e.stopPropagation(); void readVolume(vol.id) } : undefined}
           >
-            Volume {vol.number}
+            {t('label.volume', { number: vol.number })}
           </span>
           <div onClick={(e) => e.stopPropagation()}>
             <TagPool level="volume" entityId={vol.id} resource="comics" size="compact" libraryIsHidden={libraryIsHidden} />
@@ -121,11 +123,13 @@ function VolumeAccordion({
               }}
               className="px-3 py-1 text-xs font-medium rounded border border-[var(--border)] hover:bg-[var(--card)] transition-colors"
             >
-              Read
+              {t('common.read')}
             </span>
           )}
           <span className="text-xs text-[var(--muted-foreground)]">
-            {chapters.length} ch{extras.length > 0 ? ` + ${extras.length} extra` : ''}
+            {extras.length > 0
+              ? t('comic.chapterSummaryExtras', { chapters: chapters.length, extras: extras.length })
+              : t('comic.chapterSummary', { chapters: chapters.length })}
           </span>
           <ChevronDownIcon
             className={`w-4 h-4 text-[var(--muted-foreground)] transition-transform ${open ? 'rotate-180' : ''}`}
@@ -149,7 +153,7 @@ function VolumeAccordion({
                         onClick={() => handleOpenChapter(ch.id)}
                         className="text-sm cursor-pointer hover:underline"
                       >
-                        Chapter {ch.number}{ch.increment}
+                        {t('label.chapter', { number: `${ch.number}${ch.increment}` })}
                       </span>
                       <TagPool level="chapter" entityId={ch.id} resource="comics" size="compact" libraryIsHidden={libraryIsHidden} />
                       <PageBookmarks chapterId={ch.id} file={ch.file} pages={ch.page_bookmarks} />
@@ -161,7 +165,7 @@ function VolumeAccordion({
                         onClick={() => handleOpenChapter(ch.id)}
                         className="px-3 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                       >
-                        Read
+                        {t('common.read')}
                       </button>
                     </div>
                   </div>
@@ -173,7 +177,7 @@ function VolumeAccordion({
           {extras.length > 0 && (
             <div>
               <div className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] bg-[var(--secondary)] border-b border-[var(--border)]">
-                Extras
+                {t('volume.extras')}
               </div>
               {extras.map((ex) => {
                 const isRead = readChapterIds.has(ex.id)
@@ -187,7 +191,7 @@ function VolumeAccordion({
                         onClick={() => handleOpenChapter(ex.id)}
                         className="text-sm cursor-pointer hover:underline"
                       >
-                        Extra {ex.number}
+                        {t('label.extra', { number: ex.number })}
                       </span>
                       <TagPool level="chapter" entityId={ex.id} resource="comics" size="compact" libraryIsHidden={libraryIsHidden} />
                       <PageBookmarks chapterId={ex.id} file={ex.file} pages={ex.page_bookmarks} />
@@ -199,7 +203,7 @@ function VolumeAccordion({
                         onClick={() => handleOpenChapter(ex.id)}
                         className="px-3 py-1 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                       >
-                        Read
+                        {t('common.read')}
                       </button>
                     </div>
                   </div>
@@ -210,7 +214,7 @@ function VolumeAccordion({
 
           {chapters.length === 0 && extras.length === 0 && (
             <div className="px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">
-              No chapters found.
+              {t('comic.noChapters')}
             </div>
           )}
         </div>
@@ -220,6 +224,7 @@ function VolumeAccordion({
 }
 
 export default function ComicDetailPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -287,11 +292,11 @@ export default function ComicDetailPage(): React.JSX.Element {
   }
 
   if (loading) {
-    return <PageMessage>Loading...</PageMessage>
+    return <PageMessage>{t('common.loading')}</PageMessage>
   }
 
   if (!comic) {
-    return <PageMessage>Comic not found.</PageMessage>
+    return <PageMessage>{t('comic.notFound')}</PageMessage>
   }
 
   return (
@@ -301,7 +306,7 @@ export default function ComicDetailPage(): React.JSX.Element {
           to={`/library/${comic.library_id}`}
           className="inline-block mb-6 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to library
+          {t('common.backToLibrary')}
         </Link>
 
         <div className="flex gap-6 mb-8">
@@ -329,7 +334,7 @@ export default function ComicDetailPage(): React.JSX.Element {
             </div>
             <p className="text-lg text-[var(--muted-foreground)]">{comic.author}</p>
             <p className="text-sm text-[var(--muted-foreground)] mt-2">
-              {comic.volumes.length} volume{comic.volumes.length !== 1 ? 's' : ''}
+              {t('comic.volumeCount', { count: comic.volumes.length })}
             </p>
             <div className="flex items-center gap-2 mt-3">
               {fromRandom && (
@@ -338,7 +343,7 @@ export default function ComicDetailPage(): React.JSX.Element {
                   className={`flex items-center gap-1.5 px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors${randomFlash ? ' animate-flash' : ''}`}
                 >
                   <ShuffleIcon />
-                  Random again
+                  {t('comic.randomAgain')}
                 </button>
               )}
               {comic.volumes.length > 0 &&
@@ -347,7 +352,7 @@ export default function ComicDetailPage(): React.JSX.Element {
                   onClick={() => void readVolume(comic.volumes[0].id)}
                   className="px-3 py-1 text-sm rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
                 >
-                  Start reading
+                  {t('comic.startReading')}
                 </button>
               )}
               <button
@@ -355,18 +360,18 @@ export default function ComicDetailPage(): React.JSX.Element {
                 className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
               >
                 <HeartIcon className="w-4 h-4 inline-block mr-1 -mt-0.5" filled={comic.favorite === 1} />
-                {comic.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                {comic.favorite ? t('comic.removeFavorite') : t('comic.addFavorite')}
               </button>
               <button
                 onClick={handleToggleBookmark}
                 className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
               >
                 <BookmarkIcon className="w-4 h-4 inline-block mr-1 -mt-0.5" filled={comic.bookmark === 1} />
-                {comic.bookmark ? 'Remove bookmark' : 'Bookmark'}
+                {comic.bookmark ? t('common.removeBookmark') : t('comic.bookmark')}
               </button>
               <button
                 onClick={() => navigate(`/comic/${comic.id}/edit`)}
-                title="Edit comic"
+                title={t('comic.edit')}
                 className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
               >
                 <CogIcon className="w-4 h-4" />
@@ -380,11 +385,11 @@ export default function ComicDetailPage(): React.JSX.Element {
 
         {comic.volumes.length === 0 ? (
           <div className="text-center py-10 text-[var(--muted-foreground)]">
-            No volumes found.
+            {t('comic.noVolumes')}
           </div>
         ) : (
           <div>
-            <h2 className="text-xl font-semibold mb-4">Volumes</h2>
+            <h2 className="text-xl font-semibold mb-4">{t('comic.volumes')}</h2>
             <div className="space-y-2">
               {comic.volumes.map((vol, i) => (
                 <VolumeAccordion

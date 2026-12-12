@@ -3,9 +3,11 @@ import { api } from '../lib/api'
 import { closeReaderChooser, isReaderChooserOpen, subscribeReaderChooser } from '../lib/read'
 import Modal from './Modal'
 import ReaderOptions, { isReaderComplete, type ReaderDraft } from './ReaderOptions'
+import { useTranslation } from 'react-i18next'
 
 /** Asked once, the first time something is read. Changeable later in Settings. */
 export default function ReaderChooserModal(): React.JSX.Element | null {
+  const { t } = useTranslation()
   const open = useSyncExternalStore(subscribeReaderChooser, isReaderChooserOpen)
   const [config, setConfig] = useState<ReaderDraft>({ kind: 'minlay', path: null })
   const [error, setError] = useState<string | null>(null)
@@ -14,7 +16,7 @@ export default function ReaderChooserModal(): React.JSX.Element | null {
     if (!isReaderComplete(config)) return
     const result = await api.setReader(config)
     if (!result.ok) {
-      setError(result.error ?? 'Could not save the reader.')
+      setError(result.error ?? t('reader.saveFailed'))
       return
     }
     setError(null)
@@ -25,22 +27,22 @@ export default function ReaderChooserModal(): React.JSX.Element | null {
     <Modal
       open={open}
       onClose={() => closeReaderChooser(false)}
-      title="Open comics with"
-      description="Choose what opens your comics. You can change this later in Settings."
+      title={t('reader.chooserTitle')}
+      description={t('reader.chooserDescription')}
       footer={
         <>
           <button
             onClick={() => closeReaderChooser(false)}
             className="px-3 py-1.5 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={() => void confirm()}
             disabled={!isReaderComplete(config)}
             className="px-3 py-1.5 text-sm rounded bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity disabled:opacity-50"
           >
-            Open
+            {t('reader.open')}
           </button>
         </>
       }

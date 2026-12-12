@@ -4,6 +4,7 @@ import { app, dialog, BrowserWindow } from 'electron'
 import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import { closeDb, getDb, getDbPath, initDb, SCHEMA_VERSION } from './db'
+import { t } from './i18n'
 
 const BACKUP_FORMAT_VERSION = 1
 const COVERS_DIR = 'library-covers'
@@ -76,9 +77,9 @@ export async function exportBackup(win: BrowserWindow): Promise<{ canceled: bool
   const defaultName = `mindex-backup-${stamp}.${BACKUP_EXTENSION}`
 
   const result = await dialog.showSaveDialog(win, {
-    title: 'Export Mindex Backup',
+    title: t('dialog.exportBackup'),
     defaultPath: defaultName,
-    filters: [{ name: 'Mindex Backup', extensions: [DIALOG_EXTENSION] }]
+    filters: [{ name: t('dialog.backupFilter'), extensions: [DIALOG_EXTENSION] }]
   })
 
   if (result.canceled || !result.filePath) return { canceled: true }
@@ -146,17 +147,17 @@ export async function importBackup(
   win: BrowserWindow
 ): Promise<{ canceled: boolean; error?: string }> {
   const result = await dialog.showOpenDialog(win, {
-    title: 'Import Mindex Backup',
+    title: t('dialog.importBackup'),
     properties: ['openFile'],
     filters: [
       // `bkp` is listed alongside the full form for the same reason as the save
       // dialog: on Windows a filter of `mndx.bkp` matches nothing, which would
       // hide the user's own backups from the file list.
       {
-        name: 'Mindex Backup',
+        name: t('dialog.backupFilter'),
         extensions: [BACKUP_EXTENSION, DIALOG_EXTENSION, LEGACY_BACKUP_EXTENSION]
       },
-      { name: 'All Files', extensions: ['*'] }
+      { name: t('dialog.allFiles'), extensions: ['*'] }
     ]
   })
 
@@ -167,42 +168,42 @@ export async function importBackup(
   try {
     zip = new AdmZip(backupPath)
   } catch (err) {
-    return { canceled: false, error: `Could not read backup file: ${String(err)}` }
+    return { canceled: false, error: t('error.backupUnreadable', { reason: String(err) }) }
   }
 
   const manifestEntry = zip.getEntry('manifest.json')
   const dbEntry = zip.getEntry('mindex.db')
   if (!manifestEntry || !dbEntry) {
-    return { canceled: false, error: 'Backup is missing manifest.json or mindex.db.' }
+    return { canceled: false, error: t('error.backupIncomplete') }
   }
 
   let manifest: Manifest
   try {
     manifest = JSON.parse(manifestEntry.getData().toString('utf8')) as Manifest
   } catch (err) {
-    return { canceled: false, error: `Manifest is not valid JSON: ${String(err)}` }
+    return { canceled: false, error: t('error.backupManifest', { reason: String(err) }) }
   }
 
   if (manifest.format_version !== BACKUP_FORMAT_VERSION) {
     return {
       canceled: false,
-      error: `Unsupported backup format version ${manifest.format_version} (expected ${BACKUP_FORMAT_VERSION}).`
+      error: t('error.backupFormat', { found: manifest.format_version, expected: BACKUP_FORMAT_VERSION })
     }
   }
 
   if (manifest.schema_version > SCHEMA_VERSION) {
     return {
       canceled: false,
-      error: `Backup was made with a newer app version (schema ${manifest.schema_version}, this app supports up to ${SCHEMA_VERSION}). Please update the app first.`
+      error: t('error.backupNewer', { found: manifest.schema_version, supported: SCHEMA_VERSION })
     }
   }
 
   const confirm = await dialog.showMessageBox(win, {
     type: 'warning',
-    title: 'Replace All Data',
-    message: 'Importing this backup will replace all current libraries, comics, tags, and settings.',
-    detail: 'Your hidden content PIN on this device is kept. This cannot be undone. Continue?',
-    buttons: ['Cancel', 'Replace'],
+    title: t('dialog.replaceAll.title'),
+    message: t('dialog.replaceAll.message'),
+    detail: t('dialog.replaceAll.detail'),
+    buttons: [t('common.cancel'), t('dialog.replaceAll.confirm')],
     defaultId: 0,
     cancelId: 0
   })
@@ -271,7 +272,7 @@ export async function importBackup(
     } catch {
       // ignore — primary error is more informative
     }
-    return { canceled: false, error: `Import failed: ${String(err)}` }
+    return { canceled: false, error: t('error.importFailed', { reason: String(err) }) }
   }
 
   return { canceled: false }

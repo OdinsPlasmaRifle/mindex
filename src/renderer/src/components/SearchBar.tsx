@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { CloseIcon, SearchIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 interface SearchBarProps {
   value: string
@@ -19,6 +20,7 @@ export default function SearchBar({
   placeholder,
   collapsible = false
 }: SearchBarProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [local, setLocal] = useState(value)
   const [opened, setOpened] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -53,8 +55,8 @@ export default function SearchBar({
           // Focus after the input mounts.
           requestAnimationFrame(() => inputRef.current?.focus())
         }}
-        title="Search"
-        aria-label="Search"
+        title={t('search.open')}
+        aria-label={t('search.open')}
         className="flex items-center gap-1.5 px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
       >
         {/*
@@ -76,7 +78,7 @@ export default function SearchBar({
       <input
         ref={inputRef}
         type="text"
-        placeholder={placeholder ?? 'Search by name or author...'}
+        placeholder={placeholder ?? t('search.placeholder')}
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         onBlur={() => {
@@ -97,8 +99,8 @@ export default function SearchBar({
       {local && (
         <button
           onClick={handleClear}
-          title="Clear search"
-          aria-label="Clear search"
+          title={t('search.clear')}
+          aria-label={t('search.clear')}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
           <CloseIcon />

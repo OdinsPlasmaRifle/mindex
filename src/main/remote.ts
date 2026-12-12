@@ -4,6 +4,7 @@ import { getDb } from './db'
 import { getHiddenContentEnabled, getHiddenContentVisible } from './hiddenContent'
 import { notifyClients, PROTOCOL_VERSION, RemoteError, type RemoteHandler } from './server'
 import { attachTag, checkGroup, createTag, detachTag, listGroups, moveTag, type TagLevel } from './tags'
+import { t } from './i18n'
 
 // What the local API does. Every method applies the same visibility rule as
 // the app's own windows: hidden libraries and hidden tags are left out unless
@@ -27,7 +28,7 @@ function stringParam(params: Record<string, unknown>, key: string): string {
 function filesParam(params: Record<string, unknown>): string[] {
   const files = params.files
   if (!Array.isArray(files) || !files.every((file) => typeof file === 'string')) {
-    throw new RemoteError('Missing "files"')
+    throw new RemoteError(t('api.missing', { name: 'files' }))
   }
   return files as string[]
 }
@@ -36,7 +37,7 @@ function pageParam(params: Record<string, unknown>): number | null {
   const page = params.page
   if (page === null || page === undefined) return null
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 0) {
-    throw new RemoteError('Invalid "page"')
+    throw new RemoteError(t('api.invalid', { name: 'page' }))
   }
   return page
 }
@@ -44,15 +45,15 @@ function pageParam(params: Record<string, unknown>): number | null {
 function levelParam(params: Record<string, unknown>): TagLevel {
   const level = params.level
   if (level !== 'comic' && level !== 'volume' && level !== 'chapter') {
-    throw new RemoteError('Invalid "level"')
+    throw new RemoteError(t('api.invalid', { name: 'level' }))
   }
   return level
 }
 
 function chapterLabel(chapter: NonNullable<ResolvedFile['chapter']>): string {
   return chapter.type === 'extra'
-    ? `Extra ${chapter.number}`
-    : `Chapter ${chapter.number}${chapter.increment}`
+    ? t('label.extra', { number: chapter.number })
+    : t('label.chapter', { number: `${chapter.number}${chapter.increment}` })
 }
 
 /** A file in a hidden library is off limits while hidden content is concealed. */
@@ -63,11 +64,11 @@ function isLocked(resolved: ResolvedFile): boolean {
 /** The library item a tag request addresses, checked against the lock. */
 function entityFor(file: string, level: TagLevel): { resolved: ResolvedFile; id: number } {
   const resolved = resolveFile(file)
-  if (!resolved) throw new RemoteError('This file is not in a library.')
-  if (isLocked(resolved)) throw new RemoteError('Locked.')
+  if (!resolved) throw new RemoteError(t('api.notInLibrary'))
+  if (isLocked(resolved)) throw new RemoteError(t('api.locked'))
   const id =
     level === 'comic' ? resolved.comicId : level === 'volume' ? resolved.volumeId : resolved.chapter?.id
-  if (id === undefined) throw new RemoteError('This file has no chapter.')
+  if (id === undefined) throw new RemoteError(t('api.noChapter'))
   return { resolved, id }
 }
 
@@ -142,19 +143,19 @@ function groupParam(params: Record<string, unknown>): { name: string; hidden: bo
 function groupIdParam(params: Record<string, unknown>, key: string): number | null {
   const id = params[key]
   if (id === undefined || id === null) return null
-  if (typeof id !== 'number') throw new RemoteError(`"${key}" must be a group id`)
+  if (typeof id !== 'number') throw new RemoteError(t('api.groupId', { name: key }))
   return id
 }
 
 /** The tag a request names by id, refused while it is concealed. */
 function tagIdParam(params: Record<string, unknown>): number {
   const tagId = params.tagId
-  if (typeof tagId !== 'number') throw new RemoteError('Missing "tagId"')
+  if (typeof tagId !== 'number') throw new RemoteError(t('api.missing', { name: 'tagId' }))
   const tag = getDb().prepare('SELECT is_hidden FROM tag WHERE id = ?').get(tagId) as
     | { is_hidden: number }
     | undefined
-  if (!tag) throw new RemoteError('No such tag.')
-  if (tag.is_hidden === 1 && !getHiddenContentVisible()) throw new RemoteError('Locked.')
+  if (!tag) throw new RemoteError(t('api.noSuchTag'))
+  if (tag.is_hidden === 1 && !getHiddenContentVisible()) throw new RemoteError(t('api.locked'))
   return tagId
 }
 
@@ -215,7 +216,7 @@ export const remoteHandlers: Record<string, RemoteHandler> = {
             .get(resolved.comicId) as { volumes: number; chapters: number }),
           ...flags('comic', resolved.comicId)
         },
-        volume: { label: `Volume ${resolved.volumeNumber}`, ...flags('volume', resolved.volumeId) },
+        volume: { label: t('label.volume', { number: resolved.volumeNumber }), ...flags('volume', resolved.volumeId) },
         chapter: resolved.chapter
           ? { label: chapterLabel(resolved.chapter), favorite: flags('chapter', resolved.chapter.id).favorite }
           : null
@@ -231,9 +232,9 @@ export const remoteHandlers: Record<string, RemoteHandler> = {
    */
   'bookmarks.flag': (params) => {
     const level = levelParam(params)
-    if (level === 'chapter') throw new RemoteError('Use bookmarks.add for a chapter')
+    if (level === 'chapter') throw new RemoteError(t('api.chapterBookmark'))
     const { id } = entityFor(stringParam(params, 'file'), level)
-    if (typeof params.on !== 'boolean') throw new RemoteError('Missing "on"')
+    if (typeof params.on !== 'boolean') throw new RemoteError(t('api.missing', { name: 'on' }))
     const changed =
       getDb().prepare(`UPDATE ${level} SET bookmark = ? WHERE id = ? AND bookmark != ?`).run(
         params.on ? 1 : 0,
@@ -254,7 +255,7 @@ export const remoteHandlers: Record<string, RemoteHandler> = {
   'favorites.set': (params) => {
     const level = levelParam(params)
     const { id } = entityFor(stringParam(params, 'file'), level)
-    if (typeof params.on !== 'boolean') throw new RemoteError('Missing "on"')
+    if (typeof params.on !== 'boolean') throw new RemoteError(t('api.missing', { name: 'on' }))
     // `level` is one of three fixed names (levelParam), so it is safe as a table name.
     const changed =
       getDb().prepare(`UPDATE ${level} SET favorite = ? WHERE id = ? AND favorite != ?`).run(
@@ -292,7 +293,7 @@ export const remoteHandlers: Record<string, RemoteHandler> = {
 
     const entities: Array<{ level: TagLevel; id: number; label: string }> = [
       { level: 'comic', id: resolved.comicId, label: resolved.comicName },
-      { level: 'volume', id: resolved.volumeId, label: `Volume ${resolved.volumeNumber}` }
+      { level: 'volume', id: resolved.volumeId, label: t('label.volume', { number: resolved.volumeNumber }) }
     ]
     if (resolved.chapter) {
       entities.push({ level: 'chapter', id: resolved.chapter.id, label: chapterLabel(resolved.chapter) })
@@ -346,20 +347,20 @@ export const remoteHandlers: Record<string, RemoteHandler> = {
     const level = levelParam(params)
     const { resolved, id } = entityFor(stringParam(params, 'file'), level)
     const name = stringParam(params, 'name').trim()
-    if (!name) throw new RemoteError('Tag name cannot be empty')
+    if (!name) throw new RemoteError(t('error.tagNameEmpty'))
 
     const existing = getDb()
       .prepare("SELECT id, is_hidden FROM tag WHERE resource = 'comics' AND name = ? COLLATE NOCASE")
       .get(name) as { id: number; is_hidden: number } | undefined
     // A concealed hidden tag must not be attachable by guessing its name.
-    if (existing?.is_hidden === 1 && !getHiddenContentVisible()) throw new RemoteError('Locked.')
+    if (existing?.is_hidden === 1 && !getHiddenContentVisible()) throw new RemoteError(t('api.locked'))
 
     // Checked before anything is created, so a refusal leaves no stray tag.
     const group = groupParam(params)
     try {
       checkGroup(group)
     } catch {
-      throw new RemoteError('Locked.')
+      throw new RemoteError(t('api.locked'))
     }
 
     // Unless told otherwise new tags follow the library, as they do in the

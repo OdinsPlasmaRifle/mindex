@@ -5,6 +5,7 @@ import { basename, delimiter, join } from 'path'
 import { pathToFileURL } from 'url'
 import { getChapterFile, getVolume } from './comics'
 import { getDb } from './db'
+import { t } from './i18n'
 
 // Which application opens comics, and how "read" is carried out for each kind.
 //
@@ -55,13 +56,13 @@ export function getReader(): ReaderConfig | null {
 
 export function setReader(config: ReaderConfig): { ok: boolean; error?: string } {
   if (!config || !READER_KINDS.includes(config.kind)) {
-    return { ok: false, error: 'Unknown reader type.' }
+    return { ok: false, error: t('error.readerUnknown') }
   }
   const path = config.kind === 'system' ? null : config.path || null
-  if (path && !existsSync(path)) return { ok: false, error: `Application not found: ${path}` }
-  if (config.kind === 'custom' && !path) return { ok: false, error: 'Choose the application to use.' }
+  if (path && !existsSync(path)) return { ok: false, error: t('error.applicationNotFound', { path }) }
+  if (config.kind === 'custom' && !path) return { ok: false, error: t('error.readerChoose') }
   if (config.kind === 'minlay' && !path && !detectMinlay()) {
-    return { ok: false, error: 'Minlay was not found. Choose where it is installed.' }
+    return { ok: false, error: t('error.minlayNotFound') }
   }
   getDb()
     .prepare(
@@ -130,13 +131,13 @@ function minlayCommand(reader: ReaderConfig): string[] | null {
 
 export async function pickReaderExecutable(win: BrowserWindow): Promise<string | null> {
   const picked = await dialog.showOpenDialog(win, {
-    title: 'Choose Application',
+    title: t('dialog.chooseApplication'),
     properties: ['openFile'],
     // Linux executables have no extension to filter on (AppImages aside).
     filters:
       process.platform === 'win32'
-        ? [{ name: 'Applications', extensions: ['exe'] }]
-        : [{ name: 'All Files', extensions: ['*'] }],
+        ? [{ name: t('dialog.applications'), extensions: ['exe'] }]
+        : [{ name: t('dialog.allFiles'), extensions: ['*'] }],
     defaultPath: process.platform === 'win32' ? process.env.ProgramFiles : app.getPath('home')
   })
   return picked.canceled || picked.filePaths.length === 0 ? null : picked.filePaths[0]
@@ -166,7 +167,7 @@ function launch(command: string[] | null, args: string[]): Promise<ReadResult> {
   if (!command || !existsSync(command[0])) {
     return Promise.resolve({
       ok: false,
-      error: 'The reader could not be found. Choose it again in Settings.'
+      error: t('error.readerGone')
     })
   }
   const [executable, ...leading] = command
@@ -174,7 +175,7 @@ function launch(command: string[] | null, args: string[]): Promise<ReadResult> {
     const child = spawn(executable, [...leading, ...args], { detached: true, stdio: 'ignore' })
     child.once('error', (err) => {
       console.error('reader: failed to launch', executable, err)
-      resolve({ ok: false, error: `Could not start ${basename(executable)}: ${err.message}` })
+      resolve({ ok: false, error: t('error.readerStart', { name: basename(executable), reason: err.message }) })
     })
     child.once('spawn', () => {
       child.unref()
@@ -188,7 +189,7 @@ function missingFile(files: string[]): ReadResult | null {
   const missing = files.find((file) => !existsSync(file))
   if (!missing) return null
   console.error('reader: path does not exist:', missing)
-  return { ok: false, error: `File not found on disk: ${basename(missing)}` }
+  return { ok: false, error: t('error.fileMissing', { name: basename(missing) }) }
 }
 
 function openSingle(reader: ReaderConfig, filePath: string): Promise<ReadResult> {
@@ -204,7 +205,7 @@ export async function readChapter(chapterId: number, page?: number): Promise<Rea
   if (!reader) return { ok: false, needsReader: true }
 
   const file = getChapterFile(chapterId)
-  if (!file) return { ok: false, error: 'No file recorded for this item — try refreshing the comic.' }
+  if (!file) return { ok: false, error: t('error.noFileForItem') }
 
   if (reader.kind === 'minlay' && Number.isInteger(page)) {
     const missing = missingFile([file])
@@ -219,7 +220,7 @@ export async function readVolume(volumeId: number): Promise<ReadResult> {
   if (!reader) return { ok: false, needsReader: true }
 
   const volume = getVolume(volumeId)
-  if (!volume) return { ok: false, error: 'Volume not found.' }
+  if (!volume) return { ok: false, error: t('error.volumeNotFound') }
 
   const archive = (volume.file as string | null) ?? null
   const chapterFiles = (volume.chapters as Array<{ file: string }>).map((chapter) => chapter.file)
@@ -233,6 +234,6 @@ export async function readVolume(volumeId: number): Promise<ReadResult> {
   }
 
   const fallback = archive ?? chapterFiles[0]
-  if (!fallback) return { ok: false, error: 'This volume has nothing to read.' }
+  if (!fallback) return { ok: false, error: t('error.volumeEmpty') }
   return openSingle(reader, fallback)
 }

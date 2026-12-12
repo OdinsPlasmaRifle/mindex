@@ -12,6 +12,7 @@ import type {
 } from '../types'
 import { useHiddenContent } from '../lib/useHiddenContent'
 import { CloseIcon, HiddenIcon, PlusIcon } from './icons'
+import { Trans, useTranslation } from 'react-i18next'
 
 interface TagPoolProps {
   level: TagLevel
@@ -53,6 +54,7 @@ export default function TagPool({
   className = '',
   libraryIsHidden = false
 }: TagPoolProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [tags, setTags] = useState<TagWithSource[]>([])
   const [menu, setMenu] = useState<Menu | null>(null)
   const [chosen, setChosen] = useState<Chosen | null>(null)
@@ -308,14 +310,14 @@ export default function TagPool({
     const tone = direct
       ? 'border-[var(--border)] text-[var(--foreground)]'
       : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]'
-    const inherited = isHidden ? 'Hidden tag · inherited from a lower level' : 'Inherited from a lower level'
+    const inherited = isHidden ? t('tagPool.inheritedHidden') : t('tagPool.inherited')
     const body = direct ? (
       <>
         <button
           type="button"
           onClick={(e) => openMenu({ kind: 'move', anchor: e.currentTarget, tag })}
           className="inline-flex items-center gap-1 cursor-pointer hover:opacity-70 transition-opacity"
-          title={`${isHidden ? 'Hidden tag · ' : ''}Move to another group`}
+          title={isHidden ? t('tagPool.moveHidden') : t('tagPool.move')}
         >
           {label}
         </button>
@@ -323,7 +325,7 @@ export default function TagPool({
           type="button"
           onClick={() => api.detachTag(level, entityId, tag.id, tag.group_id)}
           className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors leading-none"
-          aria-label={`Remove tag ${tag.name}`}
+          aria-label={t('tagPool.remove', { name: tag.name })}
         >
           <CloseIcon className={iconSize} />
         </button>
@@ -351,7 +353,7 @@ export default function TagPool({
       >
         <span
           className={`inline-flex items-center gap-1 ${pad} border-r border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)]`}
-          title={tag.group_is_hidden === 1 ? 'Hidden group' : undefined}
+          title={tag.group_is_hidden === 1 ? t('tagPool.hiddenGroup') : undefined}
         >
           {tag.group_is_hidden === 1 && <HiddenIcon className={iconSize} />}
           {tag.group_name}
@@ -366,10 +368,10 @@ export default function TagPool({
       type="button"
       onClick={(e) => openMenu({ kind: 'add', anchor: e.currentTarget })}
       className={addButton}
-      aria-label="Add tag"
+      aria-label={t('tagPool.add')}
     >
       <PlusIcon className={iconSize} />
-      {!compact && <span>Tag</span>}
+      {!compact && <span>{t('tagPool.tag')}</span>}
     </button>
   )
 
@@ -378,8 +380,8 @@ export default function TagPool({
       type="button"
       onClick={(e) => openMenu({ kind: 'add', anchor: e.currentTarget, group: group.id })}
       className={addButton}
-      aria-label={`Add tag to ${group.name}`}
-      title={`Add a tag to ${group.name}`}
+      aria-label={t('tagPool.addToGroup', { group: group.name })}
+      title={t('tagPool.addToGroupTitle', { group: group.name })}
     >
       <PlusIcon className={iconSize} />
     </button>
@@ -402,7 +404,7 @@ export default function TagPool({
             <div key={group.id} className={row}>
               <span
                 className={`${groupLabel} min-w-20 inline-flex items-center gap-1`}
-                title={group.hidden ? 'Hidden group' : undefined}
+                title={group.hidden ? t('tagPool.hiddenGroup') : undefined}
               >
                 {group.hidden && <HiddenIcon className="w-3 h-3" />}
                 {group.name}
@@ -412,7 +414,7 @@ export default function TagPool({
             </div>
           ))}
           <div className={row}>
-            <span className={`${groupLabel} min-w-20`}>Other</span>
+            <span className={`${groupLabel} min-w-20`}>{t('tagPool.other')}</span>
             {ungrouped.map(chip)}
             {addTagButton}
           </div>
@@ -435,9 +437,11 @@ export default function TagPool({
             <div className="p-2 border-b border-[var(--border)] shrink-0">
               {choosingGroup && groupFor && (
                 <div className="mb-1.5 text-xs text-[var(--muted-foreground)]">
-                  {menu.kind === 'move' ? 'Move' : 'Add'}{' '}
-                  <span className="text-[var(--foreground)]">{groupFor.name}</span>{' '}
-                  {menu.kind === 'move' ? 'to' : 'under'}
+                  <Trans
+                    i18nKey={menu.kind === 'move' ? 'tagPool.moveTo' : 'tagPool.addUnder'}
+                    values={{ name: groupFor.name }}
+                    components={{ name: <span className="text-[var(--foreground)]" /> }}
+                  />
                 </div>
               )}
               <input
@@ -446,7 +450,7 @@ export default function TagPool({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleInputKeyDown}
-                placeholder={choosingGroup ? 'Group, or new group...' : 'Search or create...'}
+                placeholder={choosingGroup ? t('tagPool.groupPlaceholder') : t('tagPool.tagPlaceholder')}
                 className="w-full text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
               />
               {choosingGroup && showCreateGroup && hiddenEnabled && (
@@ -458,7 +462,7 @@ export default function TagPool({
                     className="cursor-pointer"
                   />
                   <HiddenIcon className="w-3 h-3" />
-                  <span>Hidden group</span>
+                  <span>{t('tagPool.hiddenGroup')}</span>
                 </label>
               )}
               {!choosingGroup && showCreateTag && hiddenEnabled && (
@@ -470,7 +474,7 @@ export default function TagPool({
                     className="cursor-pointer"
                   />
                   <HiddenIcon className="w-3 h-3" />
-                  <span>Hidden tag</span>
+                  <span>{t('tags.hiddenTag')}</span>
                 </label>
               )}
             </div>
@@ -483,7 +487,7 @@ export default function TagPool({
                     onClick={() => chooseGroup(null)}
                     className="w-full text-left text-sm px-3 py-1.5 hover:bg-[var(--secondary)] transition-colors text-[var(--muted-foreground)]"
                   >
-                    No group
+                    {t('tagPool.noGroup')}
                   </button>
                 )}
                 {groupResults.map((g) => (
@@ -498,13 +502,13 @@ export default function TagPool({
                       {g.name}
                     </span>
                     {g.used && (
-                      <span className="text-[11px] text-[var(--muted-foreground)]">used before</span>
+                      <span className="text-[11px] text-[var(--muted-foreground)]">{t('tagPool.usedBefore')}</span>
                     )}
                   </button>
                 ))}
                 {groupResults.length === 0 && !showNoGroup && !showCreateGroup && (
                   <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
-                    No other groups yet. Type a name to make one.
+                    {t('tagPool.noGroups')}
                   </div>
                 )}
                 {showCreateGroup && (
@@ -515,7 +519,7 @@ export default function TagPool({
                   >
                     <PlusIcon className="w-3.5 h-3.5" />
                     {hiddenEnabled && groupHidden && <HiddenIcon className="w-3 h-3" />}
-                    New group &ldquo;{trimmed}&rdquo;
+                    {t('tagPool.newGroup', { name: trimmed })}
                   </button>
                 )}
               </div>
@@ -535,7 +539,7 @@ export default function TagPool({
                   </button>
                 ))}
                 {tagResults.length === 0 && !showCreateTag && (
-                  <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">No tags found</div>
+                  <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">{t('tagPool.noTags')}</div>
                 )}
                 {showCreateTag && (
                   <button
@@ -545,7 +549,7 @@ export default function TagPool({
                   >
                     <PlusIcon className="w-3.5 h-3.5" />
                     {createHidden && <HiddenIcon className="w-3 h-3" />}
-                    Create &ldquo;{trimmed}&rdquo;
+                    {t('tagPool.create', { name: trimmed })}
                   </button>
                 )}
               </div>

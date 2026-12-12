@@ -6,8 +6,10 @@ import { showError, showSuccess } from '../components/StatusToast'
 import type { LibraryWithCount, SourceWithStatus } from '../types'
 import PageMessage from '../components/PageMessage'
 import ConfirmModal from '../components/ConfirmModal'
+import { useTranslation } from 'react-i18next'
 
 export default function EditLibraryPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const libraryId = parseInt(id!, 10)
   const navigate = useNavigate()
@@ -63,7 +65,7 @@ export default function EditLibraryPage(): React.JSX.Element {
     setAddingSource(true)
     try {
       const result = await api.addSource(path, libraryId)
-      showSuccess(`Imported ${result.imported}, updated ${result.updated}`)
+      showSuccess(t('editLibrary.imported', { imported: result.imported, updated: result.updated }))
       await loadSources()
     } finally {
       setAddingSource(false)
@@ -75,7 +77,7 @@ export default function EditLibraryPage(): React.JSX.Element {
     try {
       const result = await api.refreshSource(sourceId)
       if (result) {
-        showSuccess(`Refreshed: ${result.imported} imported, ${result.updated} updated`)
+        showSuccess(t('editLibrary.refreshed', { imported: result.imported, updated: result.updated }))
       }
       await loadSources()
     } finally {
@@ -92,7 +94,7 @@ export default function EditLibraryPage(): React.JSX.Element {
   const handleUpdateSource = async (sourceId: number): Promise<void> => {
     const result = await api.updateSourcePath(sourceId)
     if (result.ok) {
-      showSuccess('Source path updated')
+      showSuccess(t('editLibrary.sourceUpdated'))
       await loadSources()
     } else if (result.error) {
       // Silent on cancel; anything else is a real failure worth reporting.
@@ -101,11 +103,11 @@ export default function EditLibraryPage(): React.JSX.Element {
   }
 
   if (loading) {
-    return <PageMessage>Loading...</PageMessage>
+    return <PageMessage>{t('common.loading')}</PageMessage>
   }
 
   if (!library) {
-    return <PageMessage>Library not found.</PageMessage>
+    return <PageMessage>{t('library.notFound')}</PageMessage>
   }
 
   return (
@@ -115,45 +117,45 @@ export default function EditLibraryPage(): React.JSX.Element {
           to={`/library/${libraryId}`}
           className="inline-block mb-4 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to library
+          {t('common.backToLibrary')}
         </Link>
 
-        <h1 className="text-2xl font-bold mb-6">Edit Library</h1>
+        <h1 className="text-2xl font-bold mb-6">{t('editLibrary.title')}</h1>
 
         <div className="space-y-6">
           <section>
-            <h2 className="text-lg font-semibold mb-4">Display</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('common.display')}</h2>
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium mb-1">Name *</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.nameRequired')}</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onBlur={() => { if (name.trim() && name.trim() !== library.name) saveField({ name: name.trim() }) }}
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-                  placeholder="My Library"
+                  placeholder={t('libraryForm.namePlaceholder')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.description')}</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   onBlur={() => { if (description.trim() !== (library.description ?? '')) saveField({ description: description.trim() }) }}
                   rows={3}
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-vertical"
-                  placeholder="Optional description..."
+                  placeholder={t('libraryForm.descriptionPlaceholder')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Image</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.image')}</label>
                 <div className="flex items-center gap-4">
                   {imagePath && (
                     <div className="w-20 h-20 rounded overflow-hidden bg-[var(--muted)]">
-                      <img src={localFileUrl(imagePath)} alt="Preview" className="w-full h-full object-cover" />
+                      <img src={localFileUrl(imagePath)} alt={t('libraryForm.preview')} className="w-full h-full object-cover" />
                     </div>
                   )}
                   <button
@@ -161,7 +163,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                     onClick={handlePickImage}
                     className="px-3 py-2 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                   >
-                    {imagePath ? 'Change Image' : 'Choose Image'}
+                    {imagePath ? t('libraryForm.changeImage') : t('libraryForm.chooseImage')}
                   </button>
                   {imagePath && (
                     <button
@@ -169,7 +171,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                       onClick={() => { setImagePath(null); saveField({ imagePath: null }) }}
                       className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                   )}
                 </div>
@@ -180,21 +182,21 @@ export default function EditLibraryPage(): React.JSX.Element {
           <hr className="border-[var(--border)]" />
 
           <section>
-            <h2 className="text-lg font-semibold mb-4">Settings</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('common.settings')}</h2>
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium mb-1">Media Type</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.mediaType')}</label>
                 <select
                   value={library.media_type}
                   disabled
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] opacity-60"
                 >
-                  <option value="comics">Comics</option>
+                  <option value="comics">{t('libraryForm.comics')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Sources</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.sources')}</label>
                 {sources.length > 0 && (
                   <div className="space-y-2 mb-3">
                     {sources.map((source) => (
@@ -206,7 +208,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                           <p className="text-sm font-mono truncate flex-1" title={source.path}>{source.path}</p>
                           {!source.exists && (
                             <span className="shrink-0 px-1.5 py-0.5 text-[10px] font-medium rounded bg-red-500/20 text-red-400">
-                              Not found
+                              {t('editLibrary.notFound')}
                             </span>
                           )}
                           {source.exists && (
@@ -214,7 +216,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                               type="button"
                               onClick={() => void openFile(source.path)}
                               className="shrink-0 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-                              title="Open in file explorer"
+                              title={t('common.openInFileExplorer')}
                             >
                               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
@@ -226,21 +228,21 @@ export default function EditLibraryPage(): React.JSX.Element {
                           {clearingSourceId === source.id ? (
                             <>
                               <span className="text-sm text-[var(--muted-foreground)]">
-                                Clear all comics from this source?
+                                {t('editLibrary.clearConfirm')}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleClearSource(source.id)}
                                 className="px-3 py-1 text-sm rounded-md bg-red-500 text-white hover:bg-red-600 transition-colors"
                               >
-                                Confirm
+                                {t('common.confirm')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setClearingSourceId(null)}
                                 className="px-3 py-1 text-sm rounded-md bg-[var(--secondary)] hover:bg-[var(--secondary)]/80 transition-colors"
                               >
-                                Cancel
+                                {t('common.cancel')}
                               </button>
                             </>
                           ) : (
@@ -251,7 +253,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                                 disabled={refreshingSourceId !== null || clearingSourceId !== null}
                                 className="px-3 py-1 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
                               >
-                                Update
+                                {t('editLibrary.update')}
                               </button>
                               <button
                                 type="button"
@@ -259,7 +261,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                                 disabled={refreshingSourceId !== null || clearingSourceId !== null || !source.exists}
                                 className="px-3 py-1 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
                               >
-                                {refreshingSourceId === source.id ? 'Refreshing...' : 'Refresh'}
+                                {refreshingSourceId === source.id ? t('common.refreshing') : t('common.refresh')}
                               </button>
                               <button
                                 type="button"
@@ -267,7 +269,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                                 disabled={refreshingSourceId !== null || clearingSourceId !== null}
                                 className="px-3 py-1 text-sm rounded-md border border-[var(--border)] text-red-500 hover:bg-red-500/10 disabled:opacity-50 transition-colors"
                               >
-                                Clear
+                                {t('common.clear')}
                               </button>
                             </>
                           )}
@@ -282,7 +284,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                   disabled={addingSource}
                   className="px-3 py-2 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
                 >
-                  {addingSource ? 'Adding...' : 'Add Source'}
+                  {addingSource ? t('editLibrary.adding') : t('editLibrary.addSource')}
                 </button>
               </div>
 
@@ -294,7 +296,7 @@ export default function EditLibraryPage(): React.JSX.Element {
                   onChange={(e) => { setIsHidden(e.target.checked); saveField({ isHidden: e.target.checked }) }}
                   className="rounded border-[var(--border)]"
                 />
-                <label htmlFor="is-hidden" className="text-sm">Hidden library</label>
+                <label htmlFor="is-hidden" className="text-sm">{t('libraryForm.hidden')}</label>
               </div>
             </div>
           </section>
@@ -304,27 +306,26 @@ export default function EditLibraryPage(): React.JSX.Element {
         <hr className="border-[var(--border)] my-6" />
 
         <section className="mb-6">
-          <h2 className="text-lg font-semibold mb-2 text-red-500">Danger Zone</h2>
+          <h2 className="text-lg font-semibold mb-2 text-red-500">{t('common.dangerZone')}</h2>
           <p className="text-sm text-[var(--muted-foreground)] mb-4">
-            Remove this library from Mindex, along with everything Mindex holds about its comics
-            (tags, favourites and bookmarks). The comic files on disk are not touched.
+            {t('editLibrary.deleteNote')}
           </p>
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
             className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
           >
-            Delete Library
+            {t('editLibrary.delete')}
           </button>
         </section>
 
         <ConfirmModal
           open={confirmingDelete}
           onClose={() => setConfirmingDelete(false)}
-          title="Delete Library"
-          description="This removes the library from Mindex, along with the tags, favourites and bookmarks of its comics. Your comic files are not deleted. It cannot be undone."
-          confirmLabel="Delete Library"
-          requireText="DELETE"
+          title={t('editLibrary.delete')}
+          description={t('editLibrary.deleteDescription')}
+          confirmLabel={t('editLibrary.delete')}
+          requireText={t('confirm.deleteWord')}
           onConfirm={async () => {
             await api.deleteLibrary(libraryId)
             navigate('/')

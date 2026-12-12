@@ -6,8 +6,10 @@ import { showStatus } from '../components/StatusToast'
 import type { ComicWithVolumes } from '../types'
 import PageMessage from '../components/PageMessage'
 import ConfirmModal from '../components/ConfirmModal'
+import { useTranslation } from 'react-i18next'
 
 export default function EditComicPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const comicId = parseInt(id!, 10)
   const navigate = useNavigate()
@@ -30,7 +32,7 @@ export default function EditComicPage(): React.JSX.Element {
   const handleRefresh = async (): Promise<void> => {
     if (!comic) return
     setRefreshing(true)
-    const dismiss = showStatus('Refreshing...')
+    const dismiss = showStatus(t('common.refreshing'))
     try {
       await api.refreshComic(comic.id)
       await loadComic()
@@ -41,11 +43,11 @@ export default function EditComicPage(): React.JSX.Element {
   }
 
   if (loading) {
-    return <PageMessage>Loading...</PageMessage>
+    return <PageMessage>{t('common.loading')}</PageMessage>
   }
 
   if (!comic) {
-    return <PageMessage>Comic not found.</PageMessage>
+    return <PageMessage>{t('comic.notFound')}</PageMessage>
   }
 
   return (
@@ -55,17 +57,17 @@ export default function EditComicPage(): React.JSX.Element {
           to={`/comic/${comicId}`}
           className="inline-block mb-4 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to comic
+          {t('common.backToComic')}
         </Link>
 
-        <h1 className="text-2xl font-bold mb-6">Edit Comic</h1>
+        <h1 className="text-2xl font-bold mb-6">{t('editComic.title')}</h1>
 
         <div className="space-y-6">
           <section>
-            <h2 className="text-lg font-semibold mb-4">Settings</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('common.settings')}</h2>
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium mb-1">Source</label>
+                <label className="block text-sm font-medium mb-1">{t('editComic.source')}</label>
                 <div className="p-3 rounded-md border border-[var(--border)] bg-[var(--card)]">
                   <div className="flex items-center gap-2 mb-2">
                     <p className="text-sm font-mono truncate flex-1" title={comic.directory}>{comic.directory}</p>
@@ -73,7 +75,7 @@ export default function EditComicPage(): React.JSX.Element {
                       type="button"
                       onClick={() => void openFile(comic.directory)}
                       className="shrink-0 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-                      title="Open in file explorer"
+                      title={t('common.openInFileExplorer')}
                     >
                       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
@@ -87,7 +89,7 @@ export default function EditComicPage(): React.JSX.Element {
                       disabled={refreshing}
                       className="px-3 py-1 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
                     >
-                      {refreshing ? 'Refreshing...' : 'Refresh'}
+                      {refreshing ? t('common.refreshing') : t('common.refresh')}
                     </button>
                   </div>
                 </div>
@@ -99,26 +101,25 @@ export default function EditComicPage(): React.JSX.Element {
         <hr className="border-[var(--border)] my-6" />
 
         <section className="mb-6">
-          <h2 className="text-lg font-semibold mb-2 text-red-500">Danger Zone</h2>
+          <h2 className="text-lg font-semibold mb-2 text-red-500">{t('common.dangerZone')}</h2>
           <p className="text-sm text-[var(--muted-foreground)] mb-4">
-            Remove this comic from Mindex, along with its tags, favourites and bookmarks.
-            The comic's files on disk are not touched.
+            {t('editComic.deleteNote')}
           </p>
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}
             className="px-4 py-2 text-sm rounded-md border border-red-500 text-red-500 hover:bg-red-500/10 transition-colors"
           >
-            Delete Comic
+            {t('editComic.delete')}
           </button>
         </section>
 
         <ConfirmModal
           open={confirmingDelete}
           onClose={() => setConfirmingDelete(false)}
-          title="Delete Comic"
-          description="This removes the comic from Mindex, along with its tags, favourites and bookmarks. Its files are not deleted. It cannot be undone."
-          confirmLabel="Delete Comic"
+          title={t('editComic.delete')}
+          description={t('editComic.deleteDescription')}
+          confirmLabel={t('editComic.delete')}
           onConfirm={async () => {
             await api.deleteComic(comic.id)
             navigate(`/library/${comic.library_id}`)

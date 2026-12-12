@@ -6,6 +6,7 @@ import type { LibraryWithCount } from '../types'
 import LibraryCard from '../components/LibraryCard'
 import SearchBar from '../components/SearchBar'
 import { useHiddenContent } from '../lib/useHiddenContent'
+import { useTranslation } from 'react-i18next'
 
 type HiddenFilter = 'hide' | 'include' | 'only'
 
@@ -14,6 +15,7 @@ type HiddenFilter = 'hide' | 'include' | 'only'
 let savedHiddenFilter: HiddenFilter | null = null
 
 export default function LibrariesPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [libraries, setLibraries] = useState<LibraryWithCount[]>([])
   const [search, setSearch] = useState('')
   const { visible: hiddenVisible } = useHiddenContent()
@@ -72,11 +74,11 @@ export default function LibrariesPage(): React.JSX.Element {
     <div className="min-h-screen p-6">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center gap-2 mb-6">
-          <h1 className="text-2xl font-bold">Libraries</h1>
+          <h1 className="text-2xl font-bold">{t('libraries.title')}</h1>
           <Link
             to="/library/new"
             className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-            title="Add library"
+            title={t('libraries.add')}
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -84,27 +86,27 @@ export default function LibrariesPage(): React.JSX.Element {
           </Link>
         </div>
 
-        <p className="text-sm text-[var(--muted-foreground)] mb-4">{libraries.length} {libraries.length === 1 ? 'library' : 'libraries'}</p>
+        <p className="text-sm text-[var(--muted-foreground)] mb-4">{t('libraries.count', { count: libraries.length })}</p>
 
         <div className="flex flex-wrap items-center gap-2 mb-6">
           <SearchBar
             value={search}
             onChange={handleSearch}
-            placeholder="Search by name..."
+            placeholder={t('libraries.searchPlaceholder')}
             collapsible
           />
           {hiddenVisible && (
             <>
-              {filterButton('hide', 'Exclude hidden')}
-              {filterButton('include', 'Include hidden')}
-              {filterButton('only', 'Only hidden')}
+              {filterButton('hide', t('libraries.excludeHidden'))}
+              {filterButton('include', t('libraries.includeHidden'))}
+              {filterButton('only', t('libraries.onlyHidden'))}
             </>
           )}
         </div>
 
         {libraries.length === 0 ? (
           <div className="text-center py-20 text-[var(--muted-foreground)]">
-            {search ? 'No libraries found matching your search.' : 'No libraries yet. Use File \u2192 Add Library to get started.'}
+            {search ? t('libraries.noMatch') : t('libraries.empty')}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">

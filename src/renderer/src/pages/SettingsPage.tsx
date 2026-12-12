@@ -7,6 +7,7 @@ import ConfirmModal from '../components/ConfirmModal'
 import PinSettings from '../components/PinSettings'
 import ReaderSettings from '../components/ReaderSettings'
 import { HiddenIcon } from '../components/icons'
+import { Trans, useTranslation } from 'react-i18next'
 
 interface TagRow {
   id: number
@@ -27,6 +28,7 @@ interface GroupRow {
 const TAG_PREVIEW_COUNT = 10
 
 function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.JSX.Element {
+  const { t } = useTranslation()
   const [tags, setTags] = useState<TagRow[]>([])
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
@@ -85,7 +87,7 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
 
   return (
     <section className="mt-10">
-      <h2 className="text-lg font-semibold mb-3">Tags</h2>
+      <h2 className="text-lg font-semibold mb-3">{t('settings.tags.title')}</h2>
 
       <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
         <div className="flex items-center gap-2 mb-4">
@@ -93,14 +95,14 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tags..."
+            placeholder={t('settings.tags.search')}
             className="flex-1 text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--ring)]"
           />
         </div>
 
         {tags.length === 0 ? (
           <p className="text-sm text-[var(--muted-foreground)] py-4 text-center">
-            {search ? 'No tags match your search.' : 'No tags yet.'}
+            {search ? t('settings.tags.noMatch') : t('settings.tags.empty')}
           </p>
         ) : (
           <ul className="divide-y divide-[var(--border)]">
@@ -133,15 +135,15 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                     </span>
                     <span
                       className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]"
-                      title={`${tag.comic_count} comic${tag.comic_count === 1 ? '' : 's'} tagged at the comic, volume or chapter level`}
+                      title={t('settings.tags.comicCountTitle', { count: tag.comic_count })}
                     >
-                      {tag.comic_count} {tag.comic_count === 1 ? 'comic' : 'comics'}
+                      {t('library.comicCount', { count: tag.comic_count })}
                     </span>
                     {tag.groups.map((group) => (
                       <span
                         key={group}
                         className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]"
-                        title={`Has been filed under the group "${group}"`}
+                        title={t('settings.tags.filedUnder', { group })}
                       >
                         {group}
                       </span>
@@ -157,14 +159,14 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                           disabled={!editName.trim()}
                           className="px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors disabled:opacity-50"
                         >
-                          Save
+                          {t('common.save')}
                         </button>
                         <button
                           type="button"
                           onClick={cancelEdit}
                           className="px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </>
                     ) : (
@@ -177,7 +179,7 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                               onChange={() => toggleHidden(tag)}
                               className="cursor-pointer"
                             />
-                            Hidden
+                            {t('common.hidden')}
                           </label>
                         )}
                         <button
@@ -185,7 +187,7 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                           onClick={() => beginEdit(tag)}
                           className="px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                         >
-                          Edit
+                          {t('common.edit')}
                         </button>
                         {isConfirming ? (
                           <>
@@ -194,14 +196,14 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                               onClick={() => handleDelete(tag.id)}
                               className="px-2 py-0.5 text-xs rounded bg-red-500 text-white hover:bg-red-600 transition-colors"
                             >
-                              Confirm
+                              {t('common.confirm')}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
                               className="px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                             >
-                              Cancel
+                              {t('common.cancel')}
                             </button>
                           </>
                         ) : (
@@ -210,7 +212,7 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
                             onClick={() => setConfirmDeleteId(tag.id)}
                             className="px-2 py-0.5 text-xs rounded text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </>
@@ -226,15 +228,15 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
           <div className="pt-3 mt-1 border-t border-[var(--border)] flex items-center justify-between gap-2">
             <span className="text-xs text-[var(--muted-foreground)]">
               {showAll
-                ? `Showing all ${tags.length} tags`
-                : `Showing ${TAG_PREVIEW_COUNT} of ${tags.length} tags`}
+                ? t('settings.tags.showingAll', { count: tags.length })
+                : t('settings.tags.showingSome', { shown: TAG_PREVIEW_COUNT, count: tags.length })}
             </span>
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
               className="px-2 py-0.5 text-xs rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
             >
-              {showAll ? 'Show less' : `See all (${hiddenCount} more)`}
+              {showAll ? t('settings.tags.showLess') : t('settings.tags.seeAll', { more: hiddenCount })}
             </button>
           </div>
         )}
@@ -245,6 +247,7 @@ function TagManagementSection({ hiddenEnabled }: { hiddenEnabled: boolean }): Re
 
 /** The tag groups in use: rename one, or remove it and leave its tags ungrouped. */
 function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.JSX.Element | null {
+  const { t } = useTranslation()
   const [groups, setGroups] = useState<GroupRow[]>([])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
@@ -268,7 +271,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
       setEditingId(null)
     } catch (err) {
       // Electron prefixes the message with the name of the call that failed.
-      showError(err instanceof Error ? err.message.replace(/^.*?Error: /, '') : 'Could not rename the group.')
+      showError(err instanceof Error ? err.message.replace(/^.*?Error: /, '') : t('settings.groups.renameFailed'))
     }
   }
 
@@ -281,13 +284,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
 
   return (
     <section className="mt-10">
-      <h2 className="text-lg font-semibold mb-1">Tag Groups</h2>
-      <p className="text-sm text-[var(--muted-foreground)] mb-3">
-        Headings that tags are filed under on a comic. A group is made when a tag is first added
-        to it, and goes away when nothing is left in it. A hidden group is only shown, with its
-        tags, while hidden content is revealed.
-      </p>
-
+      <h2 className="text-lg font-semibold mb-3">{t('settings.groups.title')}</h2>
       <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
         <ul className="divide-y divide-[var(--border)]">
           {groups.map((group) => {
@@ -316,7 +313,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                     </span>
                   )}
                   <span className="text-[11px] px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">
-                    {group.tag_count} {group.tag_count === 1 ? 'tag' : 'tags'}
+                    {t('settings.groups.tagCount', { count: group.tag_count })}
                   </span>
                 </div>
 
@@ -324,15 +321,15 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                   {isEditing ? (
                     <>
                       <button type="button" onClick={() => saveEdit(group.id)} disabled={!editName.trim()} className={`${small} disabled:opacity-50`}>
-                        Save
+                        {t('common.save')}
                       </button>
                       <button type="button" onClick={() => setEditingId(null)} className={small}>
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                     </>
                   ) : confirmDeleteId === group.id ? (
                     <>
-                      <span className="text-xs text-[var(--muted-foreground)]">Its tags stay, ungrouped.</span>
+                      <span className="text-xs text-[var(--muted-foreground)]">{t('settings.groups.deleteNote')}</span>
                       <button
                         type="button"
                         onClick={async () => {
@@ -341,10 +338,10 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                         }}
                         className="px-2 py-0.5 text-xs rounded bg-red-500 text-white hover:bg-red-600 transition-colors"
                       >
-                        Confirm
+                        {t('common.confirm')}
                       </button>
                       <button type="button" onClick={() => setConfirmDeleteId(null)} className={small}>
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                     </>
                   ) : (
@@ -352,7 +349,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                       {hiddenEnabled && (
                         <label
                           className="flex items-center gap-1 text-xs text-[var(--muted-foreground)] cursor-pointer"
-                          title="A hidden group, and the tags filed under it, only show while hidden content is revealed"
+                          title={t('settings.groups.hiddenTitle')}
                         >
                           <input
                             type="checkbox"
@@ -360,7 +357,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                             onChange={() => api.setTagGroupHidden(group.id, group.is_hidden !== 1)}
                             className="cursor-pointer"
                           />
-                          Hidden
+                          {t('common.hidden')}
                         </label>
                       )}
                       <button
@@ -371,14 +368,14 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
                         }}
                         className={small}
                       >
-                        Edit
+                        {t('common.edit')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(group.id)}
                         className="px-2 py-0.5 text-xs rounded text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
                       >
-                        Delete
+                        {t('common.delete')}
                       </button>
                     </>
                   )}
@@ -393,6 +390,7 @@ function TagGroupSection({ hiddenEnabled }: { hiddenEnabled: boolean }): React.J
 }
 
 export default function SettingsPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const [hiddenEnabled, setHiddenEnabled] = useState(false)
   const [clearAllConfirm, setClearAllConfirm] = useState(false)
   const [backupBusy, setBackupBusy] = useState<'export' | 'import' | null>(null)
@@ -402,9 +400,9 @@ export default function SettingsPage(): React.JSX.Element {
     try {
       const result = await api.exportBackup()
       if (result.error) {
-        showError(`Backup failed: ${result.error}`)
+        showError(t('settings.backup.exportFailed', { reason: result.error }))
       } else if (!result.canceled) {
-        showSuccess('Backup exported')
+        showSuccess(t('settings.backup.exported'))
       }
     } finally {
       setBackupBusy(null)
@@ -416,9 +414,9 @@ export default function SettingsPage(): React.JSX.Element {
     try {
       const result = await api.importBackup()
       if (result.error) {
-        showError(`Import failed: ${result.error}`)
+        showError(t('error.importFailed', { reason: result.error }))
       } else if (!result.canceled) {
-        showSuccess('Backup imported')
+        showSuccess(t('settings.backup.imported'))
       }
     } finally {
       setBackupBusy(null)
@@ -438,21 +436,20 @@ export default function SettingsPage(): React.JSX.Element {
   return (
     <div className="p-6 max-w-3xl mx-auto">
       <Link to="/" className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] mb-4 inline-block">
-        &larr; Back
+        {t('settings.back')}
       </Link>
 
-      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+      <h1 className="text-2xl font-bold mb-6">{t('common.settings')}</h1>
 
       <section>
-        <h2 className="text-lg font-semibold mb-3">Display</h2>
+        <h2 className="text-lg font-semibold mb-3">{t('common.display')}</h2>
 
         <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-medium">Enable Hidden Content</h3>
+              <h3 className="text-sm font-medium">{t('settings.hidden.title')}</h3>
               <p className="text-sm text-[var(--muted-foreground)]">
-                Enable support for hidden content, such as hiding/showing and setting content as
-                hidden.
+                {t('settings.hidden.description')}
               </p>
             </div>
             <button
@@ -471,12 +468,12 @@ export default function SettingsPage(): React.JSX.Element {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-lg font-semibold mb-3">Reading</h2>
+        <h2 className="text-lg font-semibold mb-3">{t('settings.reading.title')}</h2>
 
         <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-          <h3 className="text-sm font-medium">Open comics with</h3>
+          <h3 className="text-sm font-medium">{t('reader.chooserTitle')}</h3>
           <p className="text-sm text-[var(--muted-foreground)] mb-3">
-            The application used when you read a volume or chapter.
+            {t('settings.reading.description')}
           </p>
           <ReaderSettings />
         </div>
@@ -484,7 +481,7 @@ export default function SettingsPage(): React.JSX.Element {
 
       {hiddenEnabled && (
         <section className="mt-10">
-          <h2 className="text-lg font-semibold mb-3">Security</h2>
+          <h2 className="text-lg font-semibold mb-3">{t('settings.security')}</h2>
 
           <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
             <PinSettings />
@@ -496,12 +493,16 @@ export default function SettingsPage(): React.JSX.Element {
       <TagGroupSection hiddenEnabled={hiddenEnabled} />
 
       <section className="mt-10">
-        <h2 className="text-lg font-semibold mb-3">Data</h2>
+        <h2 className="text-lg font-semibold mb-3">{t('settings.data')}</h2>
 
         <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)] mb-3">
-          <h3 className="text-sm font-medium mb-1">Backup</h3>
+          <h3 className="text-sm font-medium mb-1">{t('settings.backup.title')}</h3>
           <p className="text-sm text-[var(--muted-foreground)] mb-3">
-            Export all libraries, comics, tags, favorites, bookmarks, settings, and library cover images into a single <span className="font-mono">.mndx.bkp</span> file. Source manga files on disk are not included.
+            <Trans
+              i18nKey="settings.backup.description"
+              values={{ extension: '.mndx.bkp' }}
+              components={{ file: <span className="font-mono" /> }}
+            />
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -509,58 +510,57 @@ export default function SettingsPage(): React.JSX.Element {
               disabled={backupBusy !== null}
               className="px-3 py-1.5 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
             >
-              {backupBusy === 'export' ? 'Exporting...' : 'Export Backup'}
+              {backupBusy === 'export' ? t('settings.backup.exporting') : t('settings.backup.export')}
             </button>
             <button
               onClick={handleImport}
               disabled={backupBusy !== null}
               className="px-3 py-1.5 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] disabled:opacity-50 transition-colors"
             >
-              {backupBusy === 'import' ? 'Importing...' : 'Import Backup'}
+              {backupBusy === 'import' ? t('status.importing') : t('settings.backup.import')}
             </button>
           </div>
           <div className="mt-3 p-3 rounded-md border border-amber-500/30 bg-amber-500/5">
-            <p className="text-xs font-medium text-amber-500 mb-1">Backup files are not encrypted</p>
+            <p className="text-xs font-medium text-amber-500 mb-1">{t('settings.backup.notEncrypted')}</p>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Anyone with the file can read its contents, so store it somewhere you trust. Your
-              hidden content PIN is <span className="font-medium">not</span> included in the backup
-              and stays on this device — after importing on another device you will need to set a
-              new PIN there.
+              <Trans
+                i18nKey="settings.backup.notEncryptedNote"
+                components={{ strong: <span className="font-medium" /> }}
+              />
             </p>
           </div>
 
           <p className="text-xs text-[var(--muted-foreground)] mt-3">
-            Importing replaces all current data with the contents of the backup file. Your PIN on
-            this device is kept.
+            {t('settings.backup.importNote')}
           </p>
         </div>
 
         <div className="p-4 rounded-lg border border-[var(--border)] bg-[var(--card)]">
-          <h3 className="text-sm font-medium mb-1">Clear All Data</h3>
+          <h3 className="text-sm font-medium mb-1">{t('settings.clear.title')}</h3>
           <p className="text-sm text-[var(--muted-foreground)] mb-3">
-            Remove every library, tag, favourite, bookmark and setting from Mindex. The comic files on disk are not touched.
+            {t('settings.clear.note')}
           </p>
 
           <button
             onClick={() => setClearAllConfirm(true)}
             className="px-3 py-1.5 text-sm rounded-md text-red-500 border border-red-500/30 hover:bg-red-500/10 transition-colors"
           >
-            Clear All Data
+            {t('settings.clear.title')}
           </button>
         </div>
 
         <ConfirmModal
           open={clearAllConfirm}
           onClose={() => setClearAllConfirm(false)}
-          title="Clear All Data"
-          description="This removes every library, tag, favourite, bookmark and setting from Mindex. Your comic files are not deleted. It cannot be undone."
-          confirmLabel="Clear All Data"
-          busyLabel="Clearing..."
-          requireText="DELETE"
+          title={t('settings.clear.title')}
+          description={t('settings.clear.description')}
+          confirmLabel={t('settings.clear.title')}
+          busyLabel={t('settings.clear.busy')}
+          requireText={t('confirm.deleteWord')}
           onConfirm={async () => {
             await api.clearAllData()
             setClearAllConfirm(false)
-            showSuccess('All data cleared')
+            showSuccess(t('settings.clear.done'))
           }}
         />
       </section>

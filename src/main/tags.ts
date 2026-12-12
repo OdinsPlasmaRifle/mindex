@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain } from 'electron'
 import { getDb } from './db'
 import { getHiddenContentEnabled, getHiddenContentVisible } from './hiddenContent'
 import { notifyClients } from './server'
+import { t } from './i18n'
 
 // Tags can be attached at the comic, volume or chapter level, each time under
 // a group or under none. Hidden tags are filtered out of every read path
@@ -22,7 +23,7 @@ export function createTag(
   isHidden: boolean
 ): { id: number; name: string; resource: string; is_hidden: number } {
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('Tag name cannot be empty')
+  if (!trimmed) throw new Error(t('error.tagNameEmpty'))
   const row = getDb()
     .prepare(
       'INSERT INTO tag (name, resource, is_hidden) VALUES (?, ?, ?) ON CONFLICT(name, resource) DO UPDATE SET name = excluded.name RETURNING id, name, resource, is_hidden'
@@ -67,7 +68,7 @@ export function concealedGroups(alias: string): string {
 
 /** Refuses to touch a hidden group while hidden content is concealed. */
 function assertGroupReachable(group: { is_hidden: number } | undefined): void {
-  if (group?.is_hidden === 1 && !getHiddenContentVisible()) throw new Error('Locked.')
+  if (group?.is_hidden === 1 && !getHiddenContentVisible()) throw new Error(t('api.locked'))
 }
 
 export interface TagGroup {
@@ -226,12 +227,12 @@ function setGroupHidden(id: number, hidden: boolean): void {
 
 function renameGroup(id: number, name: string): void {
   const trimmed = name.trim()
-  if (!trimmed) throw new Error('Group name cannot be empty')
+  if (!trimmed) throw new Error(t('error.groupNameEmpty'))
   const db = getDb()
   const taken = db
     .prepare('SELECT id FROM tag_group WHERE name = ? AND id != ? AND resource = (SELECT resource FROM tag_group WHERE id = ?)')
     .get(trimmed, id, id)
-  if (taken) throw new Error(`There is already a group called "${trimmed}".`)
+  if (taken) throw new Error(t('error.groupNameTaken', { name: trimmed }))
   db.prepare('UPDATE tag_group SET name = ? WHERE id = ?').run(trimmed, id)
   tagsChanged()
 }
@@ -430,7 +431,7 @@ export function registerTagHandlers(): void {
       const params: unknown[] = []
       if (opts.name !== undefined) {
         const trimmed = opts.name.trim()
-        if (!trimmed) throw new Error('Tag name cannot be empty')
+        if (!trimmed) throw new Error(t('error.tagNameEmpty'))
         sets.push('name = ?')
         params.push(trimmed)
       }

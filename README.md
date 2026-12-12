@@ -103,9 +103,14 @@ src/
     backup.ts        Backup export/import
     db.ts            SQLite schema and migrations
     index.ts         App entry, window creation, application menu
+    i18n.ts          Language for the main process (menus, dialogs, errors)
   preload/           contextBridge API exposed to the renderer
   renderer/src/
     pages/           One component per route
     components/      Shared UI, including icons.tsx (all SVG paths live here)
     lib/             api.ts (typed IPC surface), ipcEvents.ts, useHiddenContent.ts
+    i18n.ts          Language for the window
+  shared/
+    i18n.ts          Translation setup (i18next), used by main and renderer
+    locales/         One JSON file of text per language; en.json is the reference
 ```

@@ -14,12 +14,13 @@ import ComicDetailPage from './pages/ComicDetailPage'
 import EditComicPage from './pages/EditComicPage'
 import VolumePage from './pages/VolumePage'
 import SettingsPage from './pages/SettingsPage'
+import { t } from './i18n'
 
 function useImportStatus(): void {
   useEffect(() => {
     let dismiss: (() => void) | null = null
     const unsubStart = onImportStarted(() => {
-      dismiss = showStatus('Importing...')
+      dismiss = showStatus(t('status.importing'))
     })
     const unsubEnd = onImportFinished(() => {
       dismiss?.()

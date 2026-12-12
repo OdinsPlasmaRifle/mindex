@@ -8,8 +8,10 @@ import { BookmarkToggle, HeartToggle } from '../components/icons'
 import PageMessage from '../components/PageMessage'
 import PageBookmarks from '../components/PageBookmarks'
 import { onBookmarksUpdated } from '../lib/ipcEvents'
+import { useTranslation } from 'react-i18next'
 
 export default function VolumePage(): React.JSX.Element {
+  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const [volume, setVolume] = useState<VolumeWithChapters | null>(null)
   const [loading, setLoading] = useState(true)
@@ -37,11 +39,11 @@ export default function VolumePage(): React.JSX.Element {
   }, [id, bookmarksVersion])
 
   if (loading) {
-    return <PageMessage>Loading...</PageMessage>
+    return <PageMessage>{t('common.loading')}</PageMessage>
   }
 
   if (!volume) {
-    return <PageMessage>Volume not found.</PageMessage>
+    return <PageMessage>{t('error.volumeNotFound')}</PageMessage>
   }
 
   const chapters = volume.chapters.filter((c) => c.type === 'chapter')
@@ -78,18 +80,18 @@ export default function VolumePage(): React.JSX.Element {
           to={`/comic/${volume.comic_id}`}
           className="inline-block mb-6 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to comic
+          {t('common.backToComic')}
         </Link>
 
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Volume {volume.number}</h1>
+          <h1 className="text-3xl font-bold mb-2">{t('label.volume', { number: volume.number })}</h1>
           <div className="flex items-center gap-2 mt-2">
             {(volume.file || volume.chapters.length > 0) && (
               <button
                 onClick={() => void readVolume(volume.id)}
                 className="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-medium hover:opacity-90 transition-opacity"
               >
-                Read Full Volume
+                {t('volume.readAll')}
               </button>
             )}
             <BookmarkToggle filled={volBookmark === 1} onClick={handleToggleVolBookmark} />
@@ -102,7 +104,7 @@ export default function VolumePage(): React.JSX.Element {
 
         {chapters.length > 0 && (
           <div className="mb-8">
-            <h2 className="text-xl font-semibold mb-4">Chapters</h2>
+            <h2 className="text-xl font-semibold mb-4">{t('volume.chapters')}</h2>
             <div className="space-y-2">
               {chapters.map((ch) => (
                 <div
@@ -110,7 +112,7 @@ export default function VolumePage(): React.JSX.Element {
                   className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--card)]"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-wrap">
-                    <span className="font-medium">Chapter {ch.number}{ch.increment}</span>
+                    <span className="font-medium">{t('label.chapter', { number: `${ch.number}${ch.increment}` })}</span>
                     <TagPool level="chapter" entityId={ch.id} resource="comics" size="compact" libraryIsHidden={volume.library_is_hidden === 1} />
                     <PageBookmarks chapterId={ch.id} file={ch.file} pages={ch.page_bookmarks} />
                   </div>
@@ -121,7 +123,7 @@ export default function VolumePage(): React.JSX.Element {
                       onClick={() => void readChapter(ch.id)}
                       className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                     >
-                      Read
+                      {t('common.read')}
                     </button>
                   </div>
                 </div>
@@ -132,7 +134,7 @@ export default function VolumePage(): React.JSX.Element {
 
         {extras.length > 0 && (
           <div>
-            <h2 className="text-xl font-semibold mb-4">Extras</h2>
+            <h2 className="text-xl font-semibold mb-4">{t('volume.extras')}</h2>
             <div className="space-y-2">
               {extras.map((ex) => (
                 <div
@@ -140,7 +142,7 @@ export default function VolumePage(): React.JSX.Element {
                   className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--border)] bg-[var(--card)]"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-wrap">
-                    <span className="font-medium">Extra {ex.number}</span>
+                    <span className="font-medium">{t('label.extra', { number: ex.number })}</span>
                     <TagPool level="chapter" entityId={ex.id} resource="comics" size="compact" libraryIsHidden={volume.library_is_hidden === 1} />
                     <PageBookmarks chapterId={ex.id} file={ex.file} pages={ex.page_bookmarks} />
                   </div>
@@ -151,7 +153,7 @@ export default function VolumePage(): React.JSX.Element {
                       onClick={() => void readChapter(ex.id)}
                       className="px-3 py-1 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                     >
-                      Read
+                      {t('common.read')}
                     </button>
                   </div>
                 </div>
@@ -162,7 +164,7 @@ export default function VolumePage(): React.JSX.Element {
 
         {chapters.length === 0 && extras.length === 0 && (
           <div className="text-center py-10 text-[var(--muted-foreground)]">
-            No chapters or extras found in this volume.
+            {t('volume.empty')}
           </div>
         )}
       </div>

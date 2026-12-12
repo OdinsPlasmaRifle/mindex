@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Modal from './Modal'
+import { Trans, useTranslation } from 'react-i18next'
 
 interface ConfirmModalProps {
   open: boolean
@@ -23,10 +24,11 @@ export default function ConfirmModal({
   title,
   description,
   confirmLabel,
-  busyLabel = 'Deleting...',
+  busyLabel,
   requireText,
   onConfirm
 }: ConfirmModalProps): React.JSX.Element | null {
+  const { t } = useTranslation()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -63,7 +65,7 @@ export default function ConfirmModal({
             disabled={busy}
             className="px-3 py-1.5 text-sm rounded border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors disabled:opacity-50"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -73,7 +75,7 @@ export default function ConfirmModal({
             autoFocus={!requireText}
             className="px-3 py-1.5 text-sm rounded bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
           >
-            {busy ? busyLabel : confirmLabel}
+            {busy ? (busyLabel ?? t('common.deleting')) : confirmLabel}
           </button>
         </>
       }
@@ -86,7 +88,11 @@ export default function ConfirmModal({
           }}
         >
           <label className="block text-sm mb-2" htmlFor="confirm-text">
-            Type <span className="font-mono font-semibold">{requireText}</span> to confirm:
+            <Trans
+              i18nKey="confirm.typeToConfirm"
+              values={{ word: requireText }}
+              components={{ word: <span className="font-mono font-semibold" /> }}
+            />
           </label>
           <input
             id="confirm-text"

@@ -1,3 +1,4 @@
+import { t, useSystemLanguage } from './i18n'
 import { app, BrowserWindow, Menu, protocol, net } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
@@ -25,18 +26,18 @@ function buildMenu(): void {
           {
             label: app.name,
             submenu: [
-              { role: 'about' as const },
+              { role: 'about' as const, label: t('menu.about', { name: app.name }) },
               { type: 'separator' as const },
-              { role: 'quit' as const }
+              { role: 'quit' as const, label: t('menu.quitApp', { name: app.name }) }
             ]
           }
         ]
       : []),
     {
-      label: 'File',
+      label: t('menu.file'),
       submenu: [
         {
-          label: 'Add Library...',
+          label: t('menu.addLibrary'),
           accelerator: 'CmdOrCtrl+L',
           click: (): void => {
             const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
@@ -44,7 +45,9 @@ function buildMenu(): void {
           }
         },
         { type: 'separator' },
-        isMac ? { role: 'close' } : { role: 'quit' }
+        isMac
+          ? { role: 'close', label: t('menu.closeWindow') }
+          : { role: 'quit', label: t(process.platform === 'win32' ? 'menu.exit' : 'menu.quit') }
       ]
     },
     // Only macOS needs an Edit menu: there, copy and paste shortcuts in text
@@ -52,24 +55,24 @@ function buildMenu(): void {
     ...(isMac
       ? [
           {
-            label: 'Edit',
+            label: t('menu.edit'),
             submenu: [
-              { role: 'undo' as const },
-              { role: 'redo' as const },
+              { role: 'undo' as const, label: t('menu.undo') },
+              { role: 'redo' as const, label: t('menu.redo') },
               { type: 'separator' as const },
-              { role: 'cut' as const },
-              { role: 'copy' as const },
-              { role: 'paste' as const },
-              { role: 'selectAll' as const }
+              { role: 'cut' as const, label: t('menu.cut') },
+              { role: 'copy' as const, label: t('menu.copy') },
+              { role: 'paste' as const, label: t('menu.paste') },
+              { role: 'selectAll' as const, label: t('menu.selectAll') }
             ]
           }
         ]
       : []),
     {
-      label: 'Preferences',
+      label: t('menu.preferences'),
       submenu: [
         {
-          label: 'Settings...',
+          label: t('menu.settings'),
           click: (): void => {
             const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
             if (win) {
@@ -81,7 +84,7 @@ function buildMenu(): void {
           ? [
               { type: 'separator' as const },
               {
-                label: 'Show/Hide Hidden Content',
+                label: t('menu.toggleHidden'),
                 type: 'checkbox' as const,
                 checked: getHiddenContentVisible(),
                 click: (menuItem: Electron.MenuItem): void => {
@@ -98,22 +101,23 @@ function buildMenu(): void {
       ]
     },
     {
-      label: 'View',
+      id: 'view',
+      label: t('menu.view'),
       submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
+        { role: 'reload', label: t('menu.reload') },
+        { role: 'forceReload', label: t('menu.forceReload') },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        { role: 'resetZoom', label: t('menu.resetZoom') },
+        { role: 'zoomIn', label: t('menu.zoomIn') },
+        { role: 'zoomOut', label: t('menu.zoomOut') },
         { type: 'separator' },
-        { role: 'togglefullscreen' }
+        { role: 'togglefullscreen', label: t('menu.toggleFullScreen') }
       ]
     }
   ]
 
   if (is.dev) {
-    const viewMenu = template.find((t) => t.label === 'View')
+    const viewMenu = template.find((item) => item.id === 'view')
     if (viewMenu && Array.isArray(viewMenu.submenu)) {
       viewMenu.submenu.push({ type: 'separator' }, { role: 'toggleDevTools' })
     }
@@ -128,7 +132,7 @@ function createWindow(): BrowserWindow {
     height: 800,
     minWidth: 800,
     minHeight: 600,
-    title: 'Mindex',
+    title: t('app.name'),
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -199,6 +203,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
+    useSystemLanguage()
     protocol.handle('local-file', (request) => {
       const url = new URL(request.url)
       const filePath = decodeURIComponent(url.pathname)

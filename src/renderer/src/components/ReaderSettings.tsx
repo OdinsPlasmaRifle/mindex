@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import ReaderOptions, { isReaderComplete, type ReaderDraft } from './ReaderOptions'
 import { showError, showSuccess } from './StatusToast'
+import { useTranslation } from 'react-i18next'
 
 /** Settings-page control for the application that opens comics. */
 export default function ReaderSettings(): React.JSX.Element | null {
+  const { t } = useTranslation()
   // Null until loaded, so the options mount once with the saved choice.
   const [config, setConfig] = useState<ReaderDraft | null>(null)
 
@@ -22,8 +24,8 @@ export default function ReaderSettings(): React.JSX.Element | null {
     setConfig(next)
     if (!isReaderComplete(next)) return
     const result = await api.setReader(next)
-    if (result.ok) showSuccess('Reader updated')
-    else showError(result.error ?? 'Could not save the reader.')
+    if (result.ok) showSuccess(t('reader.updated'))
+    else showError(result.error ?? t('reader.saveFailed'))
   }
 
   return <ReaderOptions value={config} onChange={(next) => void change(next)} />

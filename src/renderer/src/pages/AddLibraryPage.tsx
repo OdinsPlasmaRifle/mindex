@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, localFileUrl } from '../lib/api'
+import { useTranslation } from 'react-i18next'
 
 export default function AddLibraryPage(): React.JSX.Element {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -57,44 +59,44 @@ export default function AddLibraryPage(): React.JSX.Element {
           to="/"
           className="inline-block mb-4 text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
         >
-          &larr; Back to libraries
+          {t('common.backToLibraries')}
         </Link>
 
-        <h1 className="text-2xl font-bold mb-6">Add Library</h1>
+        <h1 className="text-2xl font-bold mb-6">{t('addLibrary.title')}</h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           <section>
-            <h2 className="text-lg font-semibold mb-4">Display</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('common.display')}</h2>
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium mb-1">Name *</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.nameRequired')}</label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
-                  placeholder="My Library"
+                  placeholder={t('libraryForm.namePlaceholder')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.description')}</label>
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={3}
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-vertical"
-                  placeholder="Optional description..."
+                  placeholder={t('libraryForm.descriptionPlaceholder')}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Image</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.image')}</label>
                 <div className="flex items-center gap-4">
                   {imagePath && (
                     <div className="w-20 h-20 rounded overflow-hidden bg-[var(--muted)]">
-                      <img src={localFileUrl(imagePath)} alt="Preview" className="w-full h-full object-cover" />
+                      <img src={localFileUrl(imagePath)} alt={t('libraryForm.preview')} className="w-full h-full object-cover" />
                     </div>
                   )}
                   <button
@@ -102,7 +104,7 @@ export default function AddLibraryPage(): React.JSX.Element {
                     onClick={handlePickImage}
                     className="px-3 py-2 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                   >
-                    {imagePath ? 'Change Image' : 'Choose Image'}
+                    {imagePath ? t('libraryForm.changeImage') : t('libraryForm.chooseImage')}
                   </button>
                   {imagePath && (
                     <button
@@ -110,7 +112,7 @@ export default function AddLibraryPage(): React.JSX.Element {
                       onClick={() => setImagePath(null)}
                       className="text-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                     >
-                      Remove
+                      {t('common.remove')}
                     </button>
                   )}
                 </div>
@@ -121,21 +123,21 @@ export default function AddLibraryPage(): React.JSX.Element {
           <hr className="border-[var(--border)]" />
 
           <section>
-            <h2 className="text-lg font-semibold mb-4">Settings</h2>
+            <h2 className="text-lg font-semibold mb-4">{t('common.settings')}</h2>
             <div className="space-y-5">
               <div>
-                <label className="block text-sm font-medium mb-1">Media Type</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.mediaType')}</label>
                 <select
                   value={mediaType}
                   disabled
                   className="w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--card-foreground)] opacity-60"
                 >
-                  <option value="comics">Comics</option>
+                  <option value="comics">{t('libraryForm.comics')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Sources</label>
+                <label className="block text-sm font-medium mb-1">{t('libraryForm.sources')}</label>
                 {sourcePaths.length > 0 && (
                   <div className="space-y-2 mb-3">
                     {sourcePaths.map((path) => (
@@ -149,7 +151,7 @@ export default function AddLibraryPage(): React.JSX.Element {
                           onClick={() => handleRemoveSource(path)}
                           className="shrink-0 text-sm text-[var(--muted-foreground)] hover:text-red-500 transition-colors"
                         >
-                          Remove
+                          {t('common.remove')}
                         </button>
                       </div>
                     ))}
@@ -160,7 +162,7 @@ export default function AddLibraryPage(): React.JSX.Element {
                   onClick={handleAddSource}
                   className="px-3 py-2 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
                 >
-                  Add Directory
+                  {t('libraryForm.addDirectory')}
                 </button>
               </div>
 
@@ -172,7 +174,7 @@ export default function AddLibraryPage(): React.JSX.Element {
                   onChange={(e) => setIsHidden(e.target.checked)}
                   className="rounded border-[var(--border)]"
                 />
-                <label htmlFor="is-hidden" className="text-sm">Hidden library</label>
+                <label htmlFor="is-hidden" className="text-sm">{t('libraryForm.hidden')}</label>
               </div>
             </div>
           </section>
@@ -183,13 +185,13 @@ export default function AddLibraryPage(): React.JSX.Element {
               disabled={!name.trim() || submitting}
               className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50 transition-opacity"
             >
-              {submitting ? (sourcePaths.length > 0 ? 'Creating & Importing...' : 'Creating...') : 'Create Library'}
+              {submitting ? (sourcePaths.length > 0 ? t('addLibrary.creatingImporting') : t('addLibrary.creating')) : t('addLibrary.create')}
             </button>
             <Link
               to="/"
               className="px-4 py-2 text-sm rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </Link>
           </div>
         </form>

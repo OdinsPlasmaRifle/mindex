@@ -9,12 +9,14 @@
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "outDir": "./out",
-    "rootDir": "./src/renderer/src",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./out/tsconfig.web.tsbuildinfo",
     "strict": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "paths": {
       "@/*": ["./src/renderer/src/*"]
     }
   },
-  "include": ["src/renderer/src/**/*"]
+  "include": ["src/renderer/src/**/*", "src/shared/**/*", "src/shared/**/*.json"]
 }

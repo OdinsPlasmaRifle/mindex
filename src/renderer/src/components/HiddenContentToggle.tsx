@@ -4,12 +4,14 @@ import { onHiddenContentPinRequired } from '../lib/ipcEvents'
 import { useHiddenContent } from '../lib/useHiddenContent'
 import PinPromptModal from './PinPromptModal'
 import { EyeIcon, EyeOffIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
 /**
  * Floating top-right control that reveals or conceals hidden content for the
  * session. Renders nothing unless hidden content is enabled in Settings.
  */
 export default function HiddenContentToggle(): React.JSX.Element | null {
+  const { t } = useTranslation()
   const { enabled, visible } = useHiddenContent()
   const [pinPromptOpen, setPinPromptOpen] = useState(false)
 
@@ -41,8 +43,8 @@ export default function HiddenContentToggle(): React.JSX.Element | null {
       <button
         type="button"
         onClick={handleClick}
-        title={visible ? 'Hide hidden content' : 'Show hidden content'}
-        aria-label={visible ? 'Hide hidden content' : 'Show hidden content'}
+        title={visible ? t('hidden.hide') : t('hidden.show')}
+        aria-label={visible ? t('hidden.hide') : t('hidden.show')}
         aria-pressed={visible}
         className={`fixed top-5 right-6 z-30 p-1.5 rounded-md border transition-colors ${
           visible

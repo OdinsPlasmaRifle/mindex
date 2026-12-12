@@ -1,17 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import type { ComicSort, ComicSortBy, SortDir } from '../types'
 import { ArrowDownIcon, ArrowUpIcon, SortIcon } from './icons'
+import { useTranslation } from 'react-i18next'
 
-interface SortOption {
-  by: ComicSortBy
-  label: string
-}
-
-const OPTIONS: SortOption[] = [
-  { by: 'added', label: 'Added' },
-  { by: 'name', label: 'Name' },
-  { by: 'author', label: 'Author' }
-]
+const OPTIONS: ComicSortBy[] = ['added', 'name', 'author']
 
 function ArrowIcon({ dir }: { dir: SortDir }): React.JSX.Element {
   return dir === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />
@@ -25,6 +17,7 @@ interface SortMenuProps {
 }
 
 export default function SortMenu({ value, onChange, options }: SortMenuProps): React.JSX.Element {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -45,8 +38,8 @@ export default function SortMenu({ value, onChange, options }: SortMenuProps): R
     }
   }, [open])
 
-  const shown = options ? OPTIONS.filter((o) => options.includes(o.by)) : OPTIONS
-  const activeLabel = shown.find((o) => o.by === value.by)?.label ?? shown[0].label
+  const shown = options ? OPTIONS.filter((by) => options.includes(by)) : OPTIONS
+  const activeLabel = t(`sort.${shown.find((by) => by === value.by) ?? shown[0]}`)
 
   // Picking a different key starts at descending; picking the active key flips it.
   const select = (by: ComicSortBy): void => {
@@ -76,21 +69,21 @@ export default function SortMenu({ value, onChange, options }: SortMenuProps): R
           role="menu"
           className="absolute left-0 top-full mt-1 z-20 min-w-[11rem] p-1 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg"
         >
-          {shown.map((option) => {
-            const active = option.by === value.by
+          {shown.map((by) => {
+            const active = by === value.by
             return (
               <button
-                key={option.by}
+                key={by}
                 type="button"
                 role="menuitem"
-                onClick={() => select(option.by)}
+                onClick={() => select(by)}
                 className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 text-sm rounded transition-colors ${
                   active
                     ? 'bg-[var(--secondary)] font-medium'
                     : 'hover:bg-[var(--secondary)] text-[var(--muted-foreground)]'
                 }`}
               >
-                {option.label}
+                {t(`sort.${by}`)}
                 {active && <ArrowIcon dir={value.dir} />}
               </button>
             )
